@@ -49,6 +49,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.Timer;
 
 public class PowerOnReset extends InstanceFactory {
@@ -71,7 +72,7 @@ public class PowerOnReset extends InstanceFactory {
 
   private static class PORState implements InstanceData, Cloneable {
 
-    private volatile boolean value = true;
+    private final AtomicBoolean value = new AtomicBoolean(true);
     private volatile Instance instance;
     private final Simulator simulator;
 
@@ -89,7 +90,7 @@ public class PowerOnReset extends InstanceFactory {
     private Value outputFor(Instance currentInstance) {
       // A move can transfer this state to a replacement component.
       instance = currentInstance;
-      return value ? Value.TRUE : Value.FALSE;
+      return value.get() ? Value.TRUE : Value.FALSE;
     }
 
     @Override
@@ -102,7 +103,7 @@ public class PowerOnReset extends InstanceFactory {
     }
 
     private void expire() {
-      value = false;
+      value.set(false);
       instance.fireInvalidated();
       if (simulator != null) simulator.requestPropagate();
     }

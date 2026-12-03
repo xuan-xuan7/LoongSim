@@ -291,4 +291,64 @@ public class AppearanceEditingTest {
       }
     });
   }
+
+  @Test
+  public void pastedPolyIsOffsetFromItsOriginal() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      var project = new Project(LogisimFile.createNew(new Loader(null), null));
+      var oldClipboard = Clipboard.get();
+      try {
+        var view = new AppearanceView();
+        view.setCircuit(project, project.getCircuitState());
+        var canvas = (AppearanceCanvas) view.getCanvas();
+        var model = canvas.getModel();
+        for (boolean closed : new boolean[] {true, false}) {
+          var poly = new Poly(closed, List.of(
+              Location.create(30, 40), Location.create(60, 40), Location.create(60, 80)));
+          var offset = new Poly(closed, List.of(
+              Location.create(40, 50), Location.create(70, 50), Location.create(70, 90)));
+          assertTrue(poly.matches(new Poly(closed, List.of(
+              Location.create(30, 40), Location.create(60, 40), Location.create(60, 80)))));
+          model.addObjects(0, List.of(poly));
+          canvas.getSelection().setSelected(poly, true);
+          view.getEditHandler().copy();
+          view.getEditHandler().paste();
+          assertTrue(model.getObjectsFromBottom().stream()
+              .filter(Poly.class::isInstance)
+              .anyMatch(shape -> shape.matches(offset)));
+          canvas.getSelection().clearSelected();
+          model.removeObjects(List.copyOf(model.getObjectsFromBottom()));
+        }
+      } finally {
+        Clipboard.set(oldClipboard);
+        project.getSimulator().shutDown();
+      }
+    });
+  }
+
+  @Test
+  public void deletingFirstVertexOfOpenPolylineUndoesBackToHead() throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      var project = new Project(LogisimFile.createNew(new Loader(null), null));
+      try {
+        var view = new AppearanceView();
+        view.setCircuit(project, project.getCircuitState());
+        var canvas = view.getCanvas();
+        var p0 = Location.create(40, 40);
+        var p1 = Location.create(100, 40);
+        var p2 = Location.create(100, 100);
+        var polyline = new Poly(false, List.of(p0, p1, p2));
+        canvas.getModel().addObjects(0, List.of(polyline));
+        canvas.getSelection().setSelected(polyline, true);
+
+        click(canvas, p0);
+        view.getEditHandler().removeControlPoint();
+        assertVertices(polyline, p1, p2);
+        project.undoAction();
+        assertVertices(polyline, p0, p1, p2);
+      } finally {
+        project.getSimulator().shutDown();
+      }
+    });
+  }
 }

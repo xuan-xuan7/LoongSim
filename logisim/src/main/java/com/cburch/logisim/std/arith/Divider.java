@@ -58,13 +58,19 @@ public class Divider extends InstanceFactory {
 
   static Value[] computeResult(BitWidth width, Value a, Value b, Value upper, boolean unsigned) {
     int w = width.getWidth();
-    if (upper == Value.NIL || upper.isUnknown()) upper = Value.createKnown(width, 0);
+    boolean upperUnconnected = (upper == Value.NIL || upper.isUnknown());
+    if (upperUnconnected) upper = Value.createKnown(width, 0);
     if (a.isFullyDefined() && b.isFullyDefined() && upper.isFullyDefined()) {
-      BigInteger uu = Multiplier.extend(w, upper.toLongValue(), unsigned);
-      BigInteger aa = Multiplier.extend(w, a.toLongValue(), unsigned);
+      BigInteger num;
+      if (upperUnconnected) {
+        num = Multiplier.extend(w, a.toLongValue(), unsigned);
+      } else {
+        BigInteger uu = Multiplier.extend(w, upper.toLongValue(), unsigned);
+        BigInteger aa = Multiplier.extend(w, a.toLongValue(), true);
+        num = uu.shiftLeft(w).or(aa);
+      }
       BigInteger bb = Multiplier.extend(w, b.toLongValue(), unsigned);
 
-      BigInteger num = uu.shiftLeft(w).or(aa);
       BigInteger den = bb.equals(BigInteger.ZERO) ? BigInteger.valueOf(1) : bb;
 
       BigInteger res[] = num.divideAndRemainder(den);

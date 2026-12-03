@@ -83,15 +83,15 @@ public class Multiplier extends InstanceFactory {
       Value[] avals = a.getAll();
       int aOk = findUnknown(avals);
       int aErr = findError(avals);
-      int ax = getKnown(avals);
+      long ax = getKnown(avals);
       Value[] bvals = b.getAll();
       int bOk = findUnknown(bvals);
       int bErr = findError(bvals);
-      int bx = getKnown(bvals);
+      long bx = getKnown(bvals);
       Value[] cvals = c_in.getAll();
       int cOk = findUnknown(cvals);
       int cErr = findError(cvals);
-      int cx = getKnown(cvals);
+      long cx = getKnown(cvals);
 
       int known = Math.min(Math.min(aOk, bOk), cOk);
       int error = Math.min(Math.min(aErr, bErr), cErr);
@@ -106,7 +106,7 @@ public class Multiplier extends InstanceFactory {
       Value[] bits = new Value[w];
       for (int i = 0; i < w; i++) {
         if (i < known) {
-          bits[i] = ((ret & (1 << i)) != 0 ? Value.TRUE : Value.FALSE);
+          bits[i] = ((ret & (1L << i)) != 0 ? Value.TRUE : Value.FALSE);
         } else if (i < error) {
           bits[i] = Value.UNKNOWN;
         } else {
@@ -133,10 +133,10 @@ public class Multiplier extends InstanceFactory {
     return vals.length;
   }
 
-  private static int getKnown(Value[] vals) {
-    int ret = 0;
+  private static long getKnown(Value[] vals) {
+    long ret = 0;
     for (int i = 0; i < vals.length; i++) {
-      int val = (int)vals[i].toLongValue();
+      long val = vals[i].toLongValue();
       if (val < 0) return ret;
       ret |= val << i;
     }

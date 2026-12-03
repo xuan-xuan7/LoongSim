@@ -66,6 +66,8 @@ public class Poly extends FillableCanvasObject {
     recomputeBounds();
   }
 
+  private final Handle headSentinel = new Handle(this, Integer.MIN_VALUE, Integer.MIN_VALUE);
+
   @Override
   public Handle canDeleteHandle(Location loc) {
     int minHandles = closed ? 3 : 2;
@@ -155,7 +157,9 @@ public class Poly extends FillableCanvasObject {
     Handle[] remaining = new Handle[previousHandles.length - 1];
     System.arraycopy(previousHandles, 0, remaining, 0, index);
     System.arraycopy(previousHandles, index + 1, remaining, index, remaining.length - index);
-    Handle previous = previousHandles[index == 0 ? remaining.length : index - 1];
+    Handle previous = (!closed && index == 0)
+        ? headSentinel
+        : previousHandles[index == 0 ? remaining.length : index - 1];
     setHandles(remaining);
     return previous;
   }
@@ -288,16 +292,21 @@ public class Poly extends FillableCanvasObject {
   public void insertHandle(Handle desired, Handle previous) {
     Location loc = desired.getLocation();
     Handle[] hs = handles;
-    Handle prev;
-    if (previous == null) {
-      PolyUtil.ClosestResult result = PolyUtil.getClosestPoint(loc, closed, hs);
-      prev = result.getPreviousHandle();
+    int insertion;
+    if (previous == headSentinel) {
+      insertion = 0;
     } else {
-      prev = previous;
+      Handle prev;
+      if (previous == null) {
+        PolyUtil.ClosestResult result = PolyUtil.getClosestPoint(loc, closed, hs);
+        prev = result.getPreviousHandle();
+      } else {
+        prev = previous;
+      }
+      int index = indexOfHandle(prev);
+      if (index < 0) throw new IllegalArgumentException("no such handle");
+      insertion = index + 1;
     }
-    int index = indexOfHandle(prev);
-    if (index < 0) throw new IllegalArgumentException("no such handle");
-    int insertion = index + 1;
     Handle[] result = new Handle[hs.length + 1];
     System.arraycopy(hs, 0, result, 0, insertion);
     result[insertion] = desired;
@@ -319,7 +328,7 @@ public class Poly extends FillableCanvasObject {
         return false;
       } else {
         for (int i = 0, n = a.length; i < n; i++) {
-          if (!a[i].equals(b[i])) return false;
+          if (!a[i].getLocation().equals(b[i].getLocation())) return false;
         }
         return super.matches(that);
       }
@@ -334,7 +343,7 @@ public class Poly extends FillableCanvasObject {
     ret = ret * 3 + (closed ? 1 : 0);
     Handle[] hs = handles;
     for (int i = 0, n = hs.length; i < n; i++) {
-      ret = ret * 31 + hs[i].hashCode();
+      ret = ret * 31 + hs[i].getLocation().hashCode();
     }
     return ret;
   }

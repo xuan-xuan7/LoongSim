@@ -74,17 +74,10 @@ public class CircuitState implements InstanceData {
       /* Component was removed */
       else if (action == CircuitEvent.ACTION_REMOVE) {
         Component comp = (Component) event.getData();
-        if (comp.getFactory() instanceof SubcircuitFactory) {
-          // disconnect from tree
-          CircuitState substate = (CircuitState) getData(comp);
-          if (substate != null && substate.parentComp == comp) {
-            substates.remove(substate);
-            substate.parentState = null;
-            substate.parentComp = null;
-            substate.reset();
-          }
-        } else if (getData(comp) != null && getData(comp) instanceof ComponentDataGuiProvider) 
+        if (!(comp.getFactory() instanceof SubcircuitFactory)
+            && getData(comp) != null && getData(comp) instanceof ComponentDataGuiProvider) {
           ((ComponentDataGuiProvider)getData(comp)).destroy();
+        }
         if (comp instanceof Wire) {
           Wire w = (Wire) comp;
           markPointAsDirty(w.getEnd0());
@@ -142,19 +135,31 @@ public class CircuitState implements InstanceData {
           Object compState = componentData.remove(comp);
           if (compState == null) continue;
           Class<?> compFactory = comp.getFactory().getClass();
+          boolean isSubcircuit = comp.getFactory() instanceof SubcircuitFactory;
           boolean found = false;
           for (Component repl : map.get(comp)) {
-            if (repl.getFactory().getClass() == compFactory) {
+            boolean matches = isSubcircuit
+                ? repl.getFactory() == comp.getFactory()
+                : repl.getFactory().getClass() == compFactory;
+            if (matches) {
               found = true;
-              setData(repl, compState);
+              if (compState instanceof CircuitState) {
+                CircuitState sub = (CircuitState) compState;
+                sub.parentComp = repl;
+                setData(repl, sub);
+              } else {
+                setData(repl, compState);
+              }
               break;
             }
           }
           if (!found && compState instanceof RamState) Ram.closeHexFrame((RamState) compState);
           if (!found && compState instanceof CircuitState) {
             CircuitState sub = (CircuitState) compState;
-            sub.parentState = null;
             substates.remove(sub);
+            sub.parentState = null;
+            sub.parentComp = null;
+            sub.reset();
           }
         }
       }

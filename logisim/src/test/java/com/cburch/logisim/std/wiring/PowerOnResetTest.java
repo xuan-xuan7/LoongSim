@@ -77,6 +77,19 @@ public class PowerOnResetTest {
     }
   }
 
+  @Test
+  public void clonedCircuitStateAlsoDropsToLowAfterPorExpires() throws Exception {
+    try (var circuit = new PorCircuit()) {
+      circuit.start();
+      circuit.initialOutput.awaitHigh();
+      var cloned = circuit.state.cloneState();
+      assertEquals(Value.TRUE, cloned.getValue(OUTPUT));
+      circuit.initialOutput.awaitLow();
+      cloned.getPropagator().propagate();
+      assertEquals(Value.FALSE, cloned.getValue(OUTPUT));
+    }
+  }
+
   private static class PorCircuit implements AutoCloseable {
     private final Project project = new Project(LogisimFile.createNew(new Loader(null), null));
     private final Simulator simulator = project.getSimulator();
