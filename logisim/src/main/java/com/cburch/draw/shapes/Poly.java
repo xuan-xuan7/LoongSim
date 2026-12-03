@@ -149,25 +149,14 @@ public class Poly extends FillableCanvasObject {
 
   @Override
   public Handle deleteHandle(Handle handle) {
-    Handle[] hs = handles;
-    int n = hs.length;
-    Handle[] is = new Handle[n - 1];
-    Handle previous = null;
-    boolean deleted = false;
-    for (int i = 0; i < n; i++) {
-      if (deleted) {
-        is[i - 1] = hs[i];
-      } else if (hs[i].equals(handle)) {
-        if (previous == null) {
-          previous = hs[n - 1];
-        }
-        deleted = true;
-      } else {
-        previous = hs[i];
-        is[i] = hs[i];
-      }
-    }
-    setHandles(is);
+    int index = indexOfHandle(handle);
+    if (index < 0) throw new IllegalArgumentException("no such handle");
+    Handle[] previousHandles = handles;
+    Handle[] remaining = new Handle[previousHandles.length - 1];
+    System.arraycopy(previousHandles, 0, remaining, 0, index);
+    System.arraycopy(previousHandles, index + 1, remaining, index, remaining.length - index);
+    Handle previous = previousHandles[index == 0 ? remaining.length : index - 1];
+    setHandles(remaining);
     return previous;
   }
 
@@ -192,47 +181,44 @@ public class Poly extends FillableCanvasObject {
 
   @Override
   public List<Handle> getHandles(HandleGesture gesture) {
-    Handle[] hs = handles;
-    if (gesture == null) {
-      return UnmodifiableList.create(hs);
-    } else {
-      Handle g = gesture.getHandle();
-      Handle[] ret = new Handle[hs.length];
-      for (int i = 0, n = hs.length; i < n; i++) {
-        Handle h = hs[i];
-        if (h.equals(g)) {
-          int x = h.getX() + gesture.getDeltaX();
-          int y = h.getY() + gesture.getDeltaY();
-          Location r;
-          if (gesture.isShiftDown()) {
-            Location prev = hs[(i + n - 1) % n].getLocation();
-            Location next = hs[(i + 1) % n].getLocation();
-            if (!closed) {
-              if (i == 0) prev = null;
-              if (i == n - 1) next = null;
-            }
-            if (prev == null) {
-              r = LineUtil.snapTo8Cardinals(next, x, y);
-            } else if (next == null) {
-              r = LineUtil.snapTo8Cardinals(prev, x, y);
-            } else {
-              Location to = Location.create(x, y);
-              Location a = LineUtil.snapTo8Cardinals(prev, x, y);
-              Location b = LineUtil.snapTo8Cardinals(next, x, y);
-              int ad = a.manhattanDistanceTo(to);
-              int bd = b.manhattanDistanceTo(to);
-              r = ad < bd ? a : b;
-            }
-          } else {
-            r = Location.create(x, y);
-          }
-          ret[i] = new Handle(this, r);
-        } else {
-          ret[i] = h;
-        }
-      }
-      return UnmodifiableList.create(ret);
+    if (gesture == null) return UnmodifiableList.create(handles);
+    int index = indexOfHandle(gesture.getHandle());
+    return UnmodifiableList.create(index < 0 ? handles : movedHandles(gesture, index));
+  }
+
+  private int indexOfHandle(Handle target) {
+    int positionMatch = -1;
+    for (int i = 0; i < handles.length; i++) {
+      Handle handle = handles[i];
+      if (handle.isSameControlPoint(target)) return i;
+      if (positionMatch == -1 && handle.equals(target)) positionMatch = i;
     }
+    return positionMatch;
+  }
+
+  private Handle[] movedHandles(HandleGesture gesture, int index) {
+    Handle handle = handles[index];
+    int x = handle.getX() + gesture.getDeltaX();
+    int y = handle.getY() + gesture.getDeltaY();
+    Location target = Location.create(x, y);
+    if (gesture.isShiftDown()) {
+      int count = handles.length;
+      if (!closed && index == 0) {
+        target = LineUtil.snapTo8Cardinals(handles[1].getLocation(), x, y);
+      } else if (!closed && index == count - 1) {
+        target = LineUtil.snapTo8Cardinals(handles[count - 2].getLocation(), x, y);
+      } else {
+        Location prev = handles[(index + count - 1) % count].getLocation();
+        Location next = handles[(index + 1) % count].getLocation();
+        Location fromPrev = LineUtil.snapTo8Cardinals(prev, x, y);
+        Location fromNext = LineUtil.snapTo8Cardinals(next, x, y);
+        target = fromPrev.manhattanDistanceTo(target) < fromNext.manhattanDistanceTo(target)
+            ? fromPrev : fromNext;
+      }
+    }
+    Handle[] result = handles.clone();
+    result[index] = handle.movedTo(target);
+    return result;
   }
 
   private GeneralPath getPath() {
@@ -309,23 +295,14 @@ public class Poly extends FillableCanvasObject {
     } else {
       prev = previous;
     }
-    Handle[] is = new Handle[hs.length + 1];
-    boolean inserted = false;
-    for (int i = 0; i < hs.length; i++) {
-      if (inserted) {
-        is[i + 1] = hs[i];
-      } else if (hs[i].equals(prev)) {
-        inserted = true;
-        is[i] = hs[i];
-        is[i + 1] = desired;
-      } else {
-        is[i] = hs[i];
-      }
-    }
-    if (!inserted) {
-      throw new IllegalArgumentException("no such handle");
-    }
-    setHandles(is);
+    int index = indexOfHandle(prev);
+    if (index < 0) throw new IllegalArgumentException("no such handle");
+    int insertion = index + 1;
+    Handle[] result = new Handle[hs.length + 1];
+    System.arraycopy(hs, 0, result, 0, insertion);
+    result[insertion] = desired;
+    System.arraycopy(hs, insertion, result, insertion + 1, hs.length - insertion);
+    setHandles(result);
   }
 
   public boolean isClosed() {
@@ -364,16 +341,11 @@ public class Poly extends FillableCanvasObject {
 
   @Override
   public Handle moveHandle(HandleGesture gesture) {
-    List<Handle> hs = getHandles(gesture);
-    Handle[] is = new Handle[hs.size()];
-    Handle ret = null;
-    int i = -1;
-    for (Handle h : hs) {
-      i++;
-      is[i] = h;
-    }
-    setHandles(is);
-    return ret;
+    int index = indexOfHandle(gesture.getHandle());
+    if (index < 0) return null;
+    Handle[] result = movedHandles(gesture, index);
+    setHandles(result);
+    return result[index];
   }
 
   @Override
@@ -433,7 +405,7 @@ public class Poly extends FillableCanvasObject {
     Handle[] hs = handles;
     Handle[] is = new Handle[hs.length];
     for (int i = 0; i < hs.length; i++) {
-      is[i] = new Handle(this, hs[i].getX() + dx, hs[i].getY() + dy);
+      is[i] = hs[i].movedTo(hs[i].getLocation().translate(dx, dy));
     }
     setHandles(is);
   }

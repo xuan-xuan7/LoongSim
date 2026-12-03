@@ -31,14 +31,20 @@ package com.cburch.draw.model;
 import com.cburch.logisim.data.Location;
 
 public class Handle {
-  private CanvasObject object;
-  private int x;
-  private int y;
+  private final CanvasObject object;
+  private final int x;
+  private final int y;
+  private final Handle original;
 
   public Handle(CanvasObject object, int x, int y) {
+    this(object, x, y, null);
+  }
+
+  private Handle(CanvasObject object, int x, int y, Handle original) {
     this.object = object;
     this.x = x;
     this.y = y;
+    this.original = original == null ? this : original;
   }
 
   public Handle(CanvasObject object, Location loc) {
@@ -74,6 +80,15 @@ public class Handle {
   @Override
   public int hashCode() {
     return (this.object.hashCode() * 31 + x) * 31 + y;
+  }
+
+  /** Tests whether two handles represent the same control point across moves. */
+  public boolean isSameControlPoint(Handle other) {
+    return other != null && original == other.original;
+  }
+
+  public Handle movedTo(Location location) {
+    return new Handle(object, location.getX(), location.getY(), original);
   }
 
   public boolean isAt(int xq, int yq) {

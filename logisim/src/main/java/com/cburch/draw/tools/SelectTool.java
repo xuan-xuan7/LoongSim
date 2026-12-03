@@ -37,6 +37,7 @@ import com.cburch.draw.model.CanvasModel;
 import com.cburch.draw.model.CanvasObject;
 import com.cburch.draw.model.Handle;
 import com.cburch.draw.model.HandleGesture;
+import com.cburch.draw.shapes.Poly;
 import com.cburch.logisim.data.Attribute;
 import com.cburch.logisim.data.Bounds;
 import com.cburch.logisim.data.Location;
@@ -320,7 +321,8 @@ public class SelectTool extends AbstractTool {
         if (dx >= -halfSize && dx <= halfSize && dy >= -halfSize && dy <= halfSize) {
           if (shape.canMoveHandle(han)) {
             curAction = MOVE_HANDLE;
-            curGesture = new HandleGesture(han, 0, 0, e.getModifiersEx());
+            Handle target = han.equals(beforePressHandle) ? beforePressHandle : han;
+            curGesture = new HandleGesture(target, 0, 0, e.getModifiersEx());
             repaintArea(canvas);
             return;
           } else if (clicked == null) {
@@ -387,10 +389,13 @@ public class SelectTool extends AbstractTool {
     if (!dragEffective) {
       Location loc = dragEnd;
       CanvasObject o = getObjectAt(model, loc.getX(), loc.getY(), false);
-      if (o != null) {
+      Handle pressed = action == MOVE_HANDLE && curGesture != null ? curGesture.getHandle() : null;
+      if (pressed != null && pressed.getObject() instanceof Poly) {
+        selection.setHandleSelected(pressed);
+      } else if (o != null) {
         Handle han = o.canDeleteHandle(loc);
         if (han != null) {
-          selection.setHandleSelected(han);
+          selection.setHandleSelected(han.equals(pressed) ? pressed : han);
         } else {
           han = o.canInsertHandle(loc);
           if (han != null) {
@@ -420,8 +425,10 @@ public class SelectTool extends AbstractTool {
           canvas.doAction(act);
           Handle result = act.getNewHandle();
           if (result != null) {
-            Handle h = result.getObject().canDeleteHandle(result.getLocation());
-            selection.setHandleSelected(h);
+            CanvasObject shape = result.getObject();
+            boolean keepSelected =
+                shape instanceof Poly || shape.canDeleteHandle(result.getLocation()) != null;
+            selection.setHandleSelected(keepSelected ? result : null);
           }
         }
         break;

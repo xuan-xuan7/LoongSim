@@ -32,6 +32,7 @@ import com.cburch.draw.model.CanvasModelEvent;
 import com.cburch.draw.model.CanvasObject;
 import com.cburch.draw.model.Handle;
 import com.cburch.draw.model.HandleGesture;
+import com.cburch.draw.shapes.Poly;
 import com.cburch.logisim.data.Location;
 import java.awt.Graphics;
 import java.util.ArrayList;
@@ -143,19 +144,25 @@ public class Selection {
         }
         break;
       case CanvasModelEvent.ACTION_HANDLE_DELETED:
-        if (event.getHandle().equals(selectedHandle)) {
+        if (matchesSelectedControlPoint(event.getHandle())) {
           setHandleSelected(null);
         }
         break;
       case CanvasModelEvent.ACTION_HANDLE_MOVED:
         HandleGesture gesture = event.getHandleGesture();
-        if (gesture.getHandle().equals(selectedHandle)) {
+        if (matchesSelectedControlPoint(gesture.getHandle())) {
           setHandleSelected(gesture.getResultingHandle());
         }
         break;
       default:
         break;
     }
+  }
+
+  private boolean matchesSelectedControlPoint(Handle handle) {
+    return handle.getObject() instanceof Poly
+        ? handle.isSameControlPoint(selectedHandle)
+        : handle.equals(selectedHandle);
   }
 
   public void removeSelectionListener(SelectionListener l) {
@@ -173,7 +180,8 @@ public class Selection {
 
   public void setHandleSelected(Handle handle) {
     Handle cur = selectedHandle;
-    boolean same = cur == null ? handle == null : cur.equals(handle);
+    boolean same =
+        cur == handle || (cur != null && !(cur.getObject() instanceof Poly) && cur.equals(handle));
     if (!same) {
       selectedHandle = handle;
       curHandleGesture = null;

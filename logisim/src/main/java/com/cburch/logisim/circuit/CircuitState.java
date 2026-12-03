@@ -140,7 +140,7 @@ public class CircuitState implements InstanceData {
         if (map == null) return;
         for (Component comp : map.getReplacedComponents()) {
           Object compState = componentData.remove(comp);
-          if (compState != null) continue; 
+          if (compState == null) continue;
           Class<?> compFactory = comp.getFactory().getClass();
           boolean found = false;
           for (Component repl : map.get(comp)) {

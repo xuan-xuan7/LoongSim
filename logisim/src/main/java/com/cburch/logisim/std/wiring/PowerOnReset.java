@@ -30,6 +30,7 @@ package com.cburch.logisim.std.wiring;
 
 import static com.cburch.logisim.std.Strings.S;
 
+import com.cburch.logisim.circuit.Simulator;
 import com.cburch.logisim.data.Attribute;
 import com.cburch.logisim.data.AttributeSet;
 import com.cburch.logisim.data.BitWidth;
@@ -48,8 +49,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import javax.swing.Timer;
 
 public class PowerOnReset extends InstanceFactory {
@@ -70,23 +69,27 @@ public class PowerOnReset extends InstanceFactory {
     setIconName("por.png");
   }
 
-  private static class PORState implements InstanceData, Cloneable, ActionListener {
+  private static class PORState implements InstanceData, Cloneable {
 
-    private boolean value;
-    private Timer tim;
-    private InstanceState state;
+    private volatile boolean value = true;
+    private volatile Instance instance;
+    private final Simulator simulator;
 
     public PORState(InstanceState state) {
-      value = true;
+      instance = state.getInstance();
+      var project = state.getProject();
+      simulator = project == null ? null : project.getSimulator();
       DurationAttribute attr =
           (DurationAttribute) state.getAttributeSet().getAttribute("PorHighDuration");
-      tim = new Timer(state.getAttributeValue(attr) * 1000, this);
-      tim.start();
-      this.state = state;
+      Timer timer = new Timer(state.getAttributeValue(attr) * 1000, event -> expire());
+      timer.setRepeats(false);
+      timer.start();
     }
 
-    public boolean getValue() {
-      return value;
+    private Value outputFor(Instance currentInstance) {
+      // A move can transfer this state to a replacement component.
+      instance = currentInstance;
+      return value ? Value.TRUE : Value.FALSE;
     }
 
     @Override
@@ -98,15 +101,10 @@ public class PowerOnReset extends InstanceFactory {
       }
     }
 
-    @Override
-    public void actionPerformed(ActionEvent e) {
-      if (e.getSource() == tim) {
-        if (value == true) {
-          value = false;
-          state.getInstance().fireInvalidated();
-          tim.stop();
-        }
-      }
+    private void expire() {
+      value = false;
+      instance.fireInvalidated();
+      if (simulator != null) simulator.requestPropagate();
     }
   }
 
@@ -169,8 +167,6 @@ public class PowerOnReset extends InstanceFactory {
       ret = new PORState(state);
       state.setData(ret);
     }
-    state.setPort(0, Value.createKnown(BitWidth.ONE, ret.getValue() ? 1 : 0), 0);
-    // TODO Auto-generated method stub
-
+    state.setPort(0, ret.outputFor(state.getInstance()), 0);
   }
 }

@@ -88,10 +88,9 @@ public class Simulator {
         try {
           synchronized (this) {
             while (!complete
-                && !propagateRequested
                 && !resetRequested
-                && ticksRequested == 0
-                && stepsRequested == 0) {
+                && stepsRequested == 0
+                && (!isRunning || (!propagateRequested && ticksRequested == 0))) {
               try {
                 wait();
               } catch (InterruptedException e) {
@@ -191,7 +190,7 @@ public class Simulator {
     }
   }
 
-  private boolean isRunning = true;
+  private volatile boolean isRunning = true;
   private boolean isTicking = false;
   private boolean exceptionEncountered = false;
   private double tickFrequency = 1.0;
@@ -296,6 +295,11 @@ public class Simulator {
   public void setIsRunning(boolean value) {
     if (isRunning != value) {
       isRunning = value;
+      if (value) {
+        synchronized (manager) {
+          manager.notifyAll();
+        }
+      }
       renewTickerAwake();
       /*
        * DEBUGGING - comment out: if (!value) flushLog(); //
