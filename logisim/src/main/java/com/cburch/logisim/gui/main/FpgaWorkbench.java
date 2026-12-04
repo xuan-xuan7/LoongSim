@@ -2,7 +2,6 @@ package com.cburch.logisim.gui.main;
 
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.circuit.Circuit;
-import com.cburch.logisim.fpga.loongsim.FpgaBuildSummary;
 import com.cburch.logisim.fpga.loongsim.FpgaPort;
 import com.cburch.logisim.fpga.loongsim.LoongSimFpgaFlow;
 import com.cburch.logisim.fpga.loongsim.FpgaImplementation;
@@ -57,12 +56,6 @@ final class FpgaWorkbench extends JFrame {
   private final JButton generateButton = new JButton("2. 生成位流");
   private final JButton detectButton = new JButton("检测设备");
   private final JButton programButton = new JButton("3. 下载到 FPGA");
-  private final JPanel summaryPanel = new JPanel();
-  private final JLabel summaryBadge = new JLabel();
-  private final JLabel summaryTimingLabel = new JLabel();
-  private final JLabel summaryResourceLabel = new JLabel();
-  private final JButton detailsButton = new JButton("查看详情");
-  private FpgaBuildSummary lastBuildSummary;
   private final JComboBox<FpgaTargetPlatform> targetSelector =
       new JComboBox<>(FpgaTargetPlatform.values());
   private JLabel step3TitleLabel;
@@ -197,16 +190,7 @@ final class FpgaWorkbench extends JFrame {
     cards.add(card("目标开发板", boardCardValue, boardCardNote));
     cards.add(card("综合", yosysStatus, "生成 Xilinx 综合网表"));
     cards.add(card("位流", implementationStatus, "布局布线与位流生成"));
-    JPanel topSection = new JPanel();
-    topSection.setOpaque(false);
-    topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
-    cards.setAlignmentX(LEFT_ALIGNMENT);
-    topSection.add(cards);
-    initSummaryPanel();
-    summaryPanel.setAlignmentX(LEFT_ALIGNMENT);
-    topSection.add(Box.createVerticalStrut(12));
-    topSection.add(summaryPanel);
-    panel.add(topSection, BorderLayout.NORTH);
+    panel.add(cards, BorderLayout.NORTH);
 
     output.setEditable(false);
     output.setLineWrap(false);
@@ -339,7 +323,6 @@ final class FpgaWorkbench extends JFrame {
     lastPorts = null;
     lastMappings = null;
     closeVirtualBoard();
-    clearBuildSummary();
     lastBitstreamName = bitFileName;
     mappingComplete = false;
     synthesisComplete = false;
@@ -529,7 +512,6 @@ final class FpgaWorkbench extends JFrame {
       lastPorts = null;
       lastMappings = null;
       closeVirtualBoard();
-      clearBuildSummary();
       mappingStatus.setText("未映射");
       yosysStatus.setText("等待端口映射");
       implementationStatus.setText("等待端口映射");
@@ -560,7 +542,6 @@ final class FpgaWorkbench extends JFrame {
   private void runImplementation() {
     if (busy || !synthesisComplete) return;
     bitstreamComplete = false;
-    clearBuildSummary();
     implementationStatus.setText("生成中");
     final java.nio.file.Path directory = lastProjectDirectory;
     final String top = lastTopModule;
@@ -572,7 +553,6 @@ final class FpgaWorkbench extends JFrame {
         }, () -> {
           bitstreamComplete = true;
           implementationStatus.setText("已生成");
-          showBuildSummary(directory.resolve("timing.json"));
           appendLog(platform.isRemote()
               ? "位流生成完成: " + directory.resolve(bitFileName) + "，请直接到工程目录上传至远程 FPGA 实验平台。"
               : "位流生成完成。请点击“3. 下载到 FPGA”；无需再次执行综合或布局布线。");
@@ -611,7 +591,6 @@ final class FpgaWorkbench extends JFrame {
       lastPorts = null;
       lastMappings = null;
       closeVirtualBoard();
-      clearBuildSummary();
       mappingStatus.setText("需重新映射");
       yosysStatus.setText("等待端口映射");
       implementationStatus.setText("电路已修改");
@@ -620,82 +599,6 @@ final class FpgaWorkbench extends JFrame {
     };
     if (SwingUtilities.isEventDispatchThread()) updateUi.run();
     else SwingUtilities.invokeLater(updateUi);
-  }
-
-  private void initSummaryPanel() {
-    summaryPanel.setBackground(Color.WHITE);
-    summaryPanel.setBorder(BorderFactory.createCompoundBorder(
-        BorderFactory.createLineBorder(BORDER),
-        BorderFactory.createEmptyBorder(12, 16, 12, 16)));
-    summaryPanel.setLayout(new BoxLayout(summaryPanel, BoxLayout.Y_AXIS));
-
-    JPanel timingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-    timingRow.setOpaque(false);
-    timingRow.setAlignmentX(LEFT_ALIGNMENT);
-    JLabel sectionTitle = new JLabel("综合与时序摘要");
-    sectionTitle.setForeground(MUTED);
-    sectionTitle.setFont(sectionTitle.getFont().deriveFont(Font.BOLD, AppPreferences.getScaled(12f)));
-    summaryBadge.setOpaque(true);
-    summaryBadge.setFont(summaryBadge.getFont().deriveFont(Font.BOLD, AppPreferences.getScaled(12f)));
-    summaryBadge.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-    summaryTimingLabel.setForeground(NAVY);
-    summaryTimingLabel.setFont(summaryTimingLabel.getFont().deriveFont(AppPreferences.getScaled(12f)));
-    detailsButton.setFocusable(false);
-    detailsButton.setToolTipText("查看各子电路资源统计与关键路径逐跳延迟详情");
-    detailsButton.addActionListener(e -> openBuildDetails());
-    timingRow.add(sectionTitle);
-    timingRow.add(summaryBadge);
-    timingRow.add(summaryTimingLabel);
-    timingRow.add(detailsButton);
-
-    summaryResourceLabel.setForeground(MUTED);
-    summaryResourceLabel.setFont(summaryResourceLabel.getFont().deriveFont(AppPreferences.getScaled(12f)));
-    summaryResourceLabel.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-    summaryResourceLabel.setAlignmentX(LEFT_ALIGNMENT);
-
-    summaryPanel.add(timingRow);
-    summaryPanel.add(summaryResourceLabel);
-    summaryPanel.setVisible(false);
-  }
-
-  private void clearBuildSummary() {
-    lastBuildSummary = null;
-    summaryPanel.setVisible(false);
-  }
-
-  private void showBuildSummary(java.nio.file.Path timingJson) {
-    if (timingJson == null || !java.nio.file.Files.isRegularFile(timingJson)) return;
-    try {
-      java.nio.file.Path statsJson = timingJson.resolveSibling("yosys-stats.json");
-      FpgaBuildSummary summary = FpgaBuildSummary.parse(timingJson, statsJson);
-      lastBuildSummary = summary;
-      if (summary.isCombinationalOnly()) {
-        summaryBadge.setText("纯组合逻辑");
-        summaryBadge.setBackground(new Color(226, 232, 240));
-        summaryBadge.setForeground(NAVY);
-      } else if (summary.allClocksPassed()) {
-        summaryBadge.setText("时序通过");
-        summaryBadge.setBackground(new Color(220, 252, 231));
-        summaryBadge.setForeground(new Color(22, 101, 52));
-      } else {
-        summaryBadge.setText("时序不满足");
-        summaryBadge.setBackground(new Color(254, 226, 226));
-        summaryBadge.setForeground(new Color(153, 27, 27));
-      }
-      summaryTimingLabel.setText(summary.formatTimingHeadline());
-      summaryResourceLabel.setText(summary.formatResourceSummary());
-      summaryPanel.setVisible(true);
-      for (String line : summary.toLogLines()) {
-        appendLog(line);
-      }
-    } catch (Exception ex) {
-      appendLog("解析时序摘要失败: " + rootMessage(ex));
-    }
-  }
-
-  private void openBuildDetails() {
-    if (lastBuildSummary == null) return;
-    new FpgaBuildDetailsDialog(this, lastBuildSummary).setVisible(true);
   }
 
   private void openVirtualBoard() {
