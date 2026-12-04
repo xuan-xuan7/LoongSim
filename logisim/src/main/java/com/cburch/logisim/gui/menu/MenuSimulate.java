@@ -37,8 +37,6 @@ import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.Simulator;
 import com.cburch.logisim.circuit.SimulatorEvent;
 import com.cburch.logisim.circuit.SimulatorListener;
-import com.cburch.logisim.gui.log.LogFrame;
-import com.cburch.logisim.gui.test.TestFrame;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.util.StringUtil;
 import java.awt.event.ActionEvent;
@@ -111,25 +109,6 @@ public class MenuSimulate extends Menu {
         }
       } else if (src == reset) {
         if (sim != null) {
-
-          /* Restart VHDL simulation (in QuestaSim) */
-          if (sim.getCircuitState().getProject().getVhdlSimulator().isRunning()) {
-            sim.getCircuitState().getProject().getVhdlSimulator().reset();
-            /*
-             * We have to wait until the restart finishes, otherwise
-             * the signal reset will be sent to the VHDL simulator
-             * before the sim is loaded and errors will occur Time
-             * (0,5s) is arbitrary
-             *
-             * FIXME: if you find a way to make a blocking reset
-             * until it's restarted, feel free to go on
-             */
-            try {
-              Thread.sleep(500);
-            } catch (InterruptedException ex) {
-              Thread.currentThread().interrupt();
-            }
-          }
           sim.requestReset();
         }
       } else if (src == step || src == LogisimMenuBar.SIMULATE_STEP) {
@@ -145,33 +124,12 @@ public class MenuSimulate extends Menu {
           if (sim != null) {
             sim.tick(2);
           }
-      } else if (src == simulate_vhdl_enable || src == LogisimMenuBar.SIMULATE_VHDL_ENABLE) {
-        if (proj.getVhdlSimulator() != null) {
-          proj.getVhdlSimulator().setEnabled(!proj.getVhdlSimulator().isEnabled());
-        }
-      } else if (src == vhdl_sim_files || src == LogisimMenuBar.GENERATE_VHDL_SIM_FILES) {
-        if (proj.getVhdlSimulator() != null) {
-          proj.getVhdlSimulator().restart();
-        }
       } else if (src == ticksEnabled || src == LogisimMenuBar.TICK_ENABLE) {
         if (sim != null) {
           sim.setIsTicking(!sim.isTicking());
         }
-      } else if (src == log) {
-        LogFrame frame = menubar.getProject().getLogFrame();
-        frame.setVisible(true);
       } else if (src == chrono) {
         menubar.getProject().openChronoFrame();
-      } else if (src == assemblyWindow) {
-        if (assWin == null || assWin.isVisible() == false) {
-          assWin = new AssemblyWindow(proj);
-          assWin.setVisible(true);
-        } else {
-          assWin.toFront();
-        }
-      } else if (src == test) {
-        TestFrame frame = menubar.getProject().getTestFrame(true);
-        frame.setVisible(true);
       }
     }
 
@@ -280,8 +238,6 @@ public class MenuSimulate extends Menu {
   private MenuItemCheckImpl runToggle;
   private JMenuItem reset = new JMenuItem();
   private MenuItemImpl step;
-  private MenuItemImpl vhdl_sim_files;
-  private MenuItemCheckImpl simulate_vhdl_enable;
   private MenuItemCheckImpl ticksEnabled;
   private MenuItemImpl tickHalf;
   private MenuItemImpl tickFull;
@@ -291,27 +247,18 @@ public class MenuSimulate extends Menu {
   private ArrayList<CircuitStateMenuItem> downStateItems = new ArrayList<CircuitStateMenuItem>();
   private JMenu upStateMenu = new JMenu();
   private ArrayList<CircuitStateMenuItem> upStateItems = new ArrayList<CircuitStateMenuItem>();
-  private JMenuItem log = new JMenuItem();
   private JMenuItem chrono = new JMenuItem();
-  private JMenuItem test = new JMenuItem();
-  private JMenuItem assemblyWindow = new JMenuItem();
-
-  AssemblyWindow assWin = null;
 
   public MenuSimulate(LogisimMenuBar menubar) {
     this.menubar = menubar;
     runToggle = new MenuItemCheckImpl(this, LogisimMenuBar.SIMULATE_RUN_TOGGLE);
     step = new MenuItemImpl(this, LogisimMenuBar.SIMULATE_STEP);
-    simulate_vhdl_enable = new MenuItemCheckImpl(this, LogisimMenuBar.SIMULATE_VHDL_ENABLE);
-    vhdl_sim_files = new MenuItemImpl(this, LogisimMenuBar.GENERATE_VHDL_SIM_FILES);
     ticksEnabled = new MenuItemCheckImpl(this, LogisimMenuBar.TICK_ENABLE);
     tickHalf = new MenuItemImpl(this, LogisimMenuBar.TICK_HALF);
     tickFull = new MenuItemImpl(this, LogisimMenuBar.TICK_FULL);
 
     menubar.registerItem(LogisimMenuBar.SIMULATE_RUN_TOGGLE, runToggle);
     menubar.registerItem(LogisimMenuBar.SIMULATE_STEP, step);
-    menubar.registerItem(LogisimMenuBar.SIMULATE_VHDL_ENABLE, simulate_vhdl_enable);
-    menubar.registerItem(LogisimMenuBar.GENERATE_VHDL_SIM_FILES, vhdl_sim_files);
     menubar.registerItem(LogisimMenuBar.TICK_ENABLE, ticksEnabled);
     menubar.registerItem(LogisimMenuBar.TICK_HALF, tickHalf);
     menubar.registerItem(LogisimMenuBar.TICK_FULL, tickFull);
@@ -334,8 +281,6 @@ public class MenuSimulate extends Menu {
     add(runToggle);
     add(step);
     add(reset);
-    add(simulate_vhdl_enable);
-    add(vhdl_sim_files);
     addSeparator();
     add(upStateMenu);
     add(downStateMenu);
@@ -345,18 +290,12 @@ public class MenuSimulate extends Menu {
     add(ticksEnabled);
     add(tickFreq);
     addSeparator();
-    add(log);
     add(chrono);
-    add(test);
-    addSeparator();
-    add(assemblyWindow);
 
     setEnabled(false);
     runToggle.setEnabled(false);
     reset.setEnabled(false);
     step.setEnabled(false);
-    simulate_vhdl_enable.setEnabled(false);
-    vhdl_sim_files.setEnabled(false);
     upStateMenu.setEnabled(false);
     downStateMenu.setEnabled(false);
     tickHalf.setEnabled(false);
@@ -367,21 +306,11 @@ public class MenuSimulate extends Menu {
     runToggle.addChangeListener(myListener);
     menubar.addActionListener(LogisimMenuBar.SIMULATE_RUN_TOGGLE, myListener);
     menubar.addActionListener(LogisimMenuBar.SIMULATE_STEP, myListener);
-    menubar.addActionListener(LogisimMenuBar.SIMULATE_VHDL_ENABLE, myListener);
-    menubar.addActionListener(LogisimMenuBar.GENERATE_VHDL_SIM_FILES, myListener);
     menubar.addActionListener(LogisimMenuBar.TICK_ENABLE, myListener);
     menubar.addActionListener(LogisimMenuBar.TICK_HALF, myListener);
     menubar.addActionListener(LogisimMenuBar.TICK_FULL, myListener);
-    // runToggle.addActionListener(myListener);
     reset.addActionListener(myListener);
-    // step.addActionListener(myListener);
-    // tickHalf.addActionListener(myListener);
-    // tickFull.addActionListener(myListener);
-    // ticksEnabled.addActionListener(myListener);
-    log.addActionListener(myListener);
     chrono.addActionListener(myListener);
-    test.addActionListener(myListener);
-    assemblyWindow.addActionListener(myListener);
 
     computeEnabled();
   }
@@ -402,8 +331,6 @@ public class MenuSimulate extends Menu {
     runToggle.setEnabled(present);
     reset.setEnabled(present);
     step.setEnabled(present);
-    simulate_vhdl_enable.setEnabled(present);
-    vhdl_sim_files.setEnabled(present);
     upStateMenu.setEnabled(present);
     downStateMenu.setEnabled(present);
     tickHalf.setEnabled(present);
@@ -418,8 +345,6 @@ public class MenuSimulate extends Menu {
     runToggle.setText(S.get("simulateRunItem"));
     reset.setText(S.get("simulateResetItem"));
     step.setText(S.get("simulateStepItem"));
-    simulate_vhdl_enable.setText(S.get("simulateVhdlEnableItem"));
-    vhdl_sim_files.setText(S.get("simulateGenVhdlFilesItem"));
     tickHalf.setText(S.get("simulateTickHalfItem"));
     tickFull.setText(S.get("simulateTickFullItem"));
     ticksEnabled.setText(S.get("simulateTickItem"));
@@ -429,10 +354,7 @@ public class MenuSimulate extends Menu {
     }
     downStateMenu.setText(S.get("simulateDownStateMenu"));
     upStateMenu.setText(S.get("simulateUpStateMenu"));
-    log.setText(S.get("simulateLogItem"));
     chrono.setText(S.get("simulateChronoItem"));
-    test.setText(S.get("simulateTestItem"));
-    assemblyWindow.setText("Assembly viewer");
   }
 
   private void recreateStateMenu(JMenu menu, ArrayList<CircuitStateMenuItem> items, int code) {

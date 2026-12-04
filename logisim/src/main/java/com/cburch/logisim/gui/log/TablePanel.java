@@ -160,22 +160,18 @@ class TablePanel extends LogPanel {
       return;
     }
 
-    Graphics g = getGraphics();
-    if (g == null) {
-      cellHeight = 16;
-      cellWidth = 24;
-    } else {
-      FontMetrics fm = g.getFontMetrics(HEAD_FONT);
-      cellHeight = fm.getHeight();
-      cellWidth = 24;
+    FontMetrics fm = getFontMetrics(HEAD_FONT);
+    cellHeight = fm != null ? Math.max(18, fm.getHeight()) : 18;
+    cellWidth = 72;
+    if (fm != null) {
       for (int i = 0; i < columns; i++) {
         String header = sel.get(i).toShortString();
-        cellWidth = Math.max(cellWidth, fm.stringWidth(header));
+        cellWidth = Math.max(cellWidth, fm.stringWidth(header) + 20);
       }
     }
 
     tableWidth = (cellWidth + COLUMN_SEP) * columns - COLUMN_SEP;
-    tableHeight = cellHeight * (1 + rowCount) + HEADER_SEP;
+    tableHeight = cellHeight * (1 + Math.max(1, rowCount)) + HEADER_SEP;
     setPreferredSize(new Dimension(tableWidth, tableHeight));
     revalidate();
     repaint();
@@ -203,7 +199,7 @@ class TablePanel extends LogPanel {
 
   @Override
   public String getTitle() {
-    return S.get("tableTab");
+    return "数值记录";
   }
 
   JScrollBar getVerticalScrollBar() {
@@ -233,8 +229,6 @@ class TablePanel extends LogPanel {
     super.paintComponent(g);
 
     Dimension sz = getSize();
-    int top = Math.max(0, (sz.height - tableHeight) / 2);
-    int left = Math.max(0, (sz.width - tableWidth) / 2);
     Model model = getModel();
     if (model == null) return;
     Selection sel = model.getSelection();
@@ -245,17 +239,38 @@ class TablePanel extends LogPanel {
       return;
     }
 
+    FontMetrics headerMetric = g.getFontMetrics(HEAD_FONT);
+    int minWidth = 72;
+    for (int i = 0; i < columns; i++) {
+      minWidth = Math.max(minWidth, headerMetric.stringWidth(sel.get(i).toShortString()) + 20);
+    }
+    if (cellWidth < minWidth) {
+      cellWidth = minWidth;
+      cellHeight = Math.max(18, headerMetric.getHeight());
+      tableWidth = (cellWidth + COLUMN_SEP) * columns - COLUMN_SEP;
+      tableHeight = cellHeight * (1 + Math.max(1, rowCount)) + HEADER_SEP;
+    }
+
+    int top = Math.max(16, Math.min(24, (sz.height - tableHeight) / 2));
+    int left = Math.max(16, (sz.width - tableWidth) / 2);
+
     g.setColor(Color.GRAY);
     int lineY = top + cellHeight + HEADER_SEP / 2;
     g.drawLine(left, lineY, left + tableWidth, lineY);
 
     g.setColor(Color.BLACK);
     g.setFont(HEAD_FONT);
-    FontMetrics headerMetric = g.getFontMetrics();
     int x = left;
     int y = top + headerMetric.getAscent() + 1;
     for (int i = 0; i < columns; i++) {
       x = paintHeader(sel.get(i).toShortString(), x, y, g, headerMetric);
+    }
+
+    if (rowCount == 0) {
+      g.setFont(BODY_FONT);
+      g.setColor(Color.GRAY);
+      g.drawString("暂无数值变化，请开启仿真或推进时钟后查看", left, lineY + cellHeight);
+      return;
     }
 
     g.setFont(BODY_FONT);

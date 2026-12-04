@@ -32,7 +32,7 @@ import com.cburch.logisim.proj.Project;
 import java.awt.LayoutManager;
 import javax.swing.JPanel;
 
-abstract class LogPanel extends JPanel {
+public abstract class LogPanel extends JPanel {
   private static final long serialVersionUID = 1L;
   private LogFrame logFrame;
 

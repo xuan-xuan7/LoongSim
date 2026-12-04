@@ -40,11 +40,7 @@ public class Model {
   private EventSourceWeakSupport<ModelListener> listeners;
   private Selection selection;
   private HashMap<SelectionItem, ValueLog> log;
-  private boolean fileEnabled = false;
-  private File file = null;
-  private boolean fileHeader = true;
   private boolean selected = false;
-  private LogThread logger = null;
 
   public Model(CircuitState circuitState) {
     listeners = new EventSourceWeakSupport<ModelListener>();
@@ -59,12 +55,6 @@ public class Model {
   private void fireEntryAdded(ModelEvent e, Value[] values) {
     for (ModelListener l : listeners) {
       l.entryAdded(e, values);
-    }
-  }
-
-  private void fireFilePropertyChanged(ModelEvent e) {
-    for (ModelListener l : listeners) {
-      l.filePropertyChanged(e);
     }
   }
 
@@ -85,14 +75,6 @@ public class Model {
     return selection.getCircuitState();
   }
 
-  public File getFile() {
-    return file;
-  }
-
-  public boolean getFileHeader() {
-    return fileHeader;
-  }
-
   public Selection getSelection() {
     return selection;
   }
@@ -104,10 +86,6 @@ public class Model {
       log.put(item, ret);
     }
     return ret;
-  }
-
-  public boolean isFileEnabled() {
-    return fileEnabled;
   }
 
   public boolean isSelected() {
@@ -139,36 +117,8 @@ public class Model {
     listeners.remove(l);
   }
 
-  public void setFile(File value) {
-    if (file == null ? value == null : file.equals(value)) return;
-    file = value;
-    fileEnabled = file != null;
-    fireFilePropertyChanged(new ModelEvent());
-  }
-
-  public void setFileEnabled(boolean value) {
-    if (fileEnabled == value) return;
-    fileEnabled = value;
-    fireFilePropertyChanged(new ModelEvent());
-  }
-
-  public void setFileHeader(boolean value) {
-    if (fileHeader == value) return;
-    fileHeader = value;
-    fireFilePropertyChanged(new ModelEvent());
-  }
-
   public void setSelected(JFrame frame, boolean value) {
     if (selected == value) return;
     selected = value;
-    if (selected) {
-      logger = new LogThread(this);
-      logger.start();
-    } else {
-      if (logger != null) logger.cancel();
-      logger = null;
-      fileEnabled = false;
-    }
-    fireFilePropertyChanged(new ModelEvent());
   }
 }

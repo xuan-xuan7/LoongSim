@@ -30,11 +30,9 @@ package com.cburch.logisim.gui.menu;
 
 import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.Simulator;
-import com.cburch.logisim.fpga.menu.MenuFPGA;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.util.LocaleListener;
 import com.cburch.logisim.util.LocaleManager;
-import com.cburch.logisim.util.WindowMenu;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
@@ -52,13 +50,11 @@ public class LogisimMenuBar extends JMenuBar {
       file.localeChanged();
       edit.localeChanged();
       project.localeChanged();
-      fpga.localeChanged();
       simulate.localeChanged();
       help.localeChanged();
     }
   }
 
-  public static final LogisimMenuItem PRINT = new LogisimMenuItem("Print");
   public static final LogisimMenuItem EXPORT_IMAGE = new LogisimMenuItem("ExportImage");
   public static final LogisimMenuItem CUT = new LogisimMenuItem("Cut");
   public static final LogisimMenuItem COPY = new LogisimMenuItem("Copy");
@@ -80,8 +76,6 @@ public class LogisimMenuBar extends JMenuBar {
     ADD_CONTROL, REMOVE_CONTROL,
   };
 
-  public static final LogisimMenuItem ADD_VHDL = new LogisimMenuItem("AddVhdl");
-  public static final LogisimMenuItem IMPORT_VHDL = new LogisimMenuItem("ImportVhdl");
   public static final LogisimMenuItem ADD_CIRCUIT = new LogisimMenuItem("AddCircuit");
   public static final LogisimMenuItem MOVE_CIRCUIT_UP = new LogisimMenuItem("MoveCircuitUp");
   public static final LogisimMenuItem MOVE_CIRCUIT_DOWN = new LogisimMenuItem("MoveCircuitDown");
@@ -91,15 +85,10 @@ public class LogisimMenuBar extends JMenuBar {
   public static final LogisimMenuItem EDIT_APPEARANCE = new LogisimMenuItem("EditAppearance");
   public static final LogisimMenuItem TOGGLE_APPEARANCE = new LogisimMenuItem("ToggleEditLayoutAppearance");
   public static final LogisimMenuItem REVERT_APPEARANCE = new LogisimMenuItem("RevertAppearance");
-  public static final LogisimMenuItem ANALYZE_CIRCUIT = new LogisimMenuItem("AnalyzeCircuit");
-
-  public static final LogisimMenuItem CIRCUIT_STATS = new LogisimMenuItem("GetCircuitStatistics");
   public static final LogisimMenuItem SIMULATE_STOP = new LogisimMenuItem("SimulateStop");
   public static final LogisimMenuItem SIMULATE_RUN = new LogisimMenuItem("SimulateRun");
   public static final LogisimMenuItem SIMULATE_RUN_TOGGLE = new LogisimMenuItem("SimulateRun");
   public static final LogisimMenuItem SIMULATE_STEP = new LogisimMenuItem("SimulateStep");
-  public static final LogisimMenuItem SIMULATE_VHDL_ENABLE = new LogisimMenuItem("SimulateVhdlEnable");
-  public static final LogisimMenuItem GENERATE_VHDL_SIM_FILES = new LogisimMenuItem("GenerateVhdlSimFiles");
   public static final LogisimMenuItem TICK_ENABLE = new LogisimMenuItem("TickEnable");
   public static final LogisimMenuItem TICK_HALF = new LogisimMenuItem("TickHalf");
   public static final LogisimMenuItem TICK_FULL = new LogisimMenuItem("TickFull");
@@ -116,7 +105,6 @@ public class LogisimMenuBar extends JMenuBar {
   public final MenuProject project;
   public final MenuSimulate simulate;
   public final MenuHelp help;
-  public final MenuFPGA fpga;
 
   public LogisimMenuBar(JFrame parent, Project proj) {
     this.parent = parent;
@@ -127,8 +115,6 @@ public class LogisimMenuBar extends JMenuBar {
     add(edit = new MenuEdit(this));
     add(project = new MenuProject(this));
     add(simulate = new MenuSimulate(this));
-    add(fpga = new MenuFPGA(parent, this, proj));
-    add(new WindowMenu(parent));
     add(help = new MenuHelp(this));
 
     LocaleManager.addLocaleListener(listener);

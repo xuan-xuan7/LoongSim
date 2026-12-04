@@ -161,8 +161,7 @@ public class LogFrame extends LFrame implements KeyListener{
 
     panels =
         new LogPanel[] {
-          new SelectionPanel(this), new ScrollPanel(this), new FilePanel(this),
-       // chrono goes here
+          new SelectionPanel(this), new ScrollPanel(this),
         };
     tabbedPane = new JTabbedPane();
     tabbedPane.addKeyListener(this);
@@ -194,8 +193,19 @@ public class LogFrame extends LFrame implements KeyListener{
   }
 
   public TimelineParam getTimelineParam() {
-    SelectionPanel p = (SelectionPanel) panels[0];
-    return p.getTimelineParam();
+    return null;
+  }
+
+  public LogPanel createSelectionPanel() {
+    SelectionPanel p = new SelectionPanel(this);
+    p.localeChanged();
+    return p;
+  }
+
+  public LogPanel createTablePanel() {
+    ScrollPanel p = new ScrollPanel(this);
+    p.localeChanged();
+    return p;
   }
 
   /** Automatically pre-select Clock and top-level Pin signals when none are chosen yet. */

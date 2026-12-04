@@ -128,6 +128,7 @@ public class SignalDraw extends JPanel {
     this.highPos = 6;
 
     this.setBackground(Color.white);
+    this.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
     this.setMaximumSize(new Dimension(width, height));
     this.setPreferredSize(new Dimension(width, height));
     this.setDoubleBuffered(true);
@@ -153,9 +154,9 @@ public class SignalDraw extends JPanel {
     String prec, suiv;
 
     // get the index of data in SignalData that correspond to the display
-    float posPercent =
-        (float) mRightPanel.getDisplayOffsetX() / (float) mRightPanel.getSignalWidth();
-    int i = Math.round(mSignalData.getSignalValues().size() * posPercent);
+    int i = Math.max(0, Math.min(
+        mSignalData.getSignalValues().size() - 1,
+        mRightPanel.getDisplayOffsetX() / Math.max(1, tickWidth)));
 
     // drawing
     prec = mSignalData.getSignalValues().get(i++);
@@ -244,12 +245,16 @@ public class SignalDraw extends JPanel {
 
       // if scroll or zoom, redraw everything into buffer
       if (isBufferObsolete) {
-        signalDrawBuffered =
-            (BufferedImage) (this.createImage(mRightPanel.getVisibleWidth() * 2, height));
+        int bufW = Math.max(200, mRightPanel.getVisibleWidth() * 2);
+        signalDrawBuffered = new BufferedImage(bufW, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2a = signalDrawBuffered.createGraphics();
+        g2a.setColor(Color.WHITE);
+        g2a.fillRect(0, 0, bufW, height);
+        g2a.setColor(Color.BLACK);
         g2a.setRenderingHint(
             RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_DEFAULT);
         drawSignal(g2a);
+        g2a.dispose();
         isBufferObsolete = false;
       }
       g2.drawImage(signalDrawBuffered, null, mRightPanel.getDisplayOffsetX(), 0);

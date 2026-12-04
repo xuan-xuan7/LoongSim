@@ -42,7 +42,6 @@ import com.cburch.logisim.gui.icons.ErrorIcon;
 import com.cburch.logisim.gui.icons.InfoIcon;
 import com.cburch.logisim.gui.icons.QuestionIcon;
 import com.cburch.logisim.gui.icons.WarningIcon;
-import com.cburch.logisim.gui.main.Print;
 import com.cburch.logisim.gui.menu.LogisimMenuBar;
 import com.cburch.logisim.gui.menu.WindowManagers;
 import com.cburch.logisim.gui.test.TestBench;
@@ -100,12 +99,6 @@ public class Startup implements AWTEventListener {
   static void doOpen(File file) {
     if (startupTemp != null) {
       startupTemp.doOpenFile(file);
-    }
-  }
-
-  static void doPrint(File file) {
-    if (startupTemp != null) {
-      startupTemp.doPrintFile(file);
     }
   }
 
@@ -530,7 +523,6 @@ public class Startup implements AWTEventListener {
   /* Testing Xml (circ file) Variable */
   private String testCircPathInput = null;
   private String testCircPathOutput = null;
-  private ArrayList<File> filesToPrint = new ArrayList<File>();
 
   private Startup(boolean isTty) {
     this.isTty = isTty;
@@ -544,17 +536,6 @@ public class Startup implements AWTEventListener {
       filesToOpen.add(file);
     }
   }
-
-  private void doPrintFile(File file) {
-    if (initialized) {
-      Project toPrint = ProjectActions.doOpen(null, null, file);
-      Print.doPrint(toPrint);
-      toPrint.getFrame().dispose();
-    } else {
-      filesToPrint.add(file);
-    }
-  }
-
 
   List<File> getFilesToOpen() {
     return filesToOpen;
@@ -732,10 +713,6 @@ public class Startup implements AWTEventListener {
         }
       }
       if (numOpened == 0) System.exit(-1);
-    }
-
-    for (File fileToPrint : filesToPrint) {
-      doPrintFile(fileToPrint);
     }
 
     if (exitAfterStartup) {

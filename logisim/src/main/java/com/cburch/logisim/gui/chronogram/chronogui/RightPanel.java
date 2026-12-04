@@ -84,10 +84,8 @@ public class RightPanel extends ChronoPanelTemplate {
   }
 
   public void adjustmentValueChanged(int value) {
-    float posPercent = (float) value / (float) getSignalWidth();
-    int i = Math.round(2 * posPercent);
-    i = i > 5 ? i - 5 : 0;
-    displayOffsetX = i * tickWidth;
+    int startTick = Math.max(0, (value / Math.max(1, tickWidth)) - 2);
+    displayOffsetX = startTick * tickWidth;
     for (SignalDraw sDraw : allSignalDraw) {
       sDraw.setBufferObsolete();
       sDraw.repaint();
@@ -101,16 +99,19 @@ public class RightPanel extends ChronoPanelTemplate {
 
     // Add the time line
     mTimeLine = new TimelineDraw(mChronoFrame, mCommonPanelParam.getHeaderHeight(), tickWidth);
+    mTimeLine.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
 
     // creates the SignalDraw
     for (String signalName : mChronoFrame.getChronoData().getSignalOrder()) {
-      if (!signalName.equals("sysclk"))
-        allSignalDraw.add(
-            new SignalDraw(
-                this,
-                mDrawAreaEventManager,
-                mChronoFrame.getChronoData().get(signalName),
-                mCommonPanelParam.getSignalHeight()));
+      if (!signalName.equals("sysclk")) {
+        SignalDraw sDraw = new SignalDraw(
+            this,
+            mDrawAreaEventManager,
+            mChronoFrame.getChronoData().get(signalName),
+            mCommonPanelParam.getSignalHeight());
+        sDraw.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+        allSignalDraw.add(sDraw);
+      }
     }
 
     // add the signals to the box
@@ -134,8 +135,13 @@ public class RightPanel extends ChronoPanelTemplate {
     this.add(layeredPane, BorderLayout.WEST);
   }
 
+  private int getSampleCount() {
+    if (allSignalDraw.isEmpty()) return 2;
+    return Math.max(2, allSignalDraw.get(0).getSignalData().getSignalValues().size());
+  }
+
   private void defineSizes() {
-    int totalWidth = tickWidth * 2;
+    int totalWidth = Math.max(getVisibleWidth(), getSampleCount() * tickWidth);
     layeredPane.setPreferredSize(new Dimension(totalWidth, globalHeight));
     rightBox.setBounds(0, mCommonPanelParam.getHeaderHeight(), totalWidth, globalHeight);
     mTimeLine.setBounds(0, 0, totalWidth, mCommonPanelParam.getHeaderHeight());
@@ -163,7 +169,7 @@ public class RightPanel extends ChronoPanelTemplate {
   }
 
   public int getSignalWidth() {
-    return 2 * tickWidth;
+    return getSampleCount() * tickWidth;
   }
 
   public int getTickWidth() {
@@ -175,7 +181,7 @@ public class RightPanel extends ChronoPanelTemplate {
   }
 
   public int getTotalWidth() {
-    return (2 * tickWidth);
+    return getSampleCount() * tickWidth;
   }
 
   public int getTotalHeight() {
@@ -195,16 +201,21 @@ public class RightPanel extends ChronoPanelTemplate {
   /** Repaint the cursor and all signalDraw */
   public void repaintAll() {
     mCursor.repaint();
-    int width;
+    int width = getSignalWidth();
     for (SignalDraw sDraw : allSignalDraw) {
+      if (mChronoFrame.isRealTimeMode()) {
+        sDraw.setSignalDrawSize(width, mCommonPanelParam.getSignalHeight());
+      }
       sDraw.setBufferObsolete();
       sDraw.repaint();
-      if (mChronoFrame.isRealTimeMode()) {
-        width = getSignalWidth();
-        sDraw.setSignalDrawSize(width, mCommonPanelParam.getSignalHeight());
-        mTimeLine.setTimeLineSize(width);
-        defineSizes();
-      }
+    }
+    if (mChronoFrame.isRealTimeMode()) {
+      mTimeLine.setTimeLineSize(width);
+      defineSizes();
+      rightBox.revalidate();
+      layeredPane.revalidate();
+      revalidate();
+      repaint();
     }
   }
 
@@ -229,7 +240,7 @@ public class RightPanel extends ChronoPanelTemplate {
     }
 
     // zoom on the timeline
-    mTimeLine.setTickWidth(tickWidth, 2);
+    mTimeLine.setTickWidth(tickWidth, getSampleCount());
 
     defineSizes();
 

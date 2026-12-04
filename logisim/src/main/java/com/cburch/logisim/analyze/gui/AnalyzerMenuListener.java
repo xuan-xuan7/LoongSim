@@ -50,10 +50,8 @@ public class AnalyzerMenuListener extends MenuListener {
       registered = en;
       if (en) {
         menubar.addActionListener(LogisimMenuBar.EXPORT_IMAGE, this);
-        menubar.addActionListener(LogisimMenuBar.PRINT, this);
       } else {
         menubar.removeActionListener(LogisimMenuBar.EXPORT_IMAGE, this);
-        menubar.removeActionListener(LogisimMenuBar.PRINT, this);
       }
     }
   }

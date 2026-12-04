@@ -46,7 +46,6 @@ import com.cburch.logisim.gui.main.Frame;
 import com.cburch.logisim.gui.main.Selection;
 import com.cburch.logisim.gui.main.SelectionActions;
 import com.cburch.logisim.gui.opts.OptionsFrame;
-import com.cburch.logisim.gui.test.TestFrame;
 import com.cburch.logisim.gui.test.TestThread;
 import com.cburch.logisim.tools.AddTool;
 import com.cburch.logisim.tools.Library;
@@ -114,7 +113,6 @@ public class Project {
   private Frame frame = null;
   private OptionsFrame optionsFrame = null;
   private LogFrame logFrame = null;
-  private TestFrame testFrame = null;
   private ChronoFrame chronoFrame = null;
   private Tool tool = null;
   private LinkedList<ActionData> undoLog = new LinkedList<ActionData>();
@@ -402,13 +400,6 @@ public class Project {
 
   public Simulator getSimulator() {
     return simulator;
-  }
-
-  public TestFrame getTestFrame(boolean create) {
-    if (testFrame == null) {
-      if (create) testFrame = new TestFrame(this);
-    }
-    return testFrame;
   }
 
   public Tool getTool() {

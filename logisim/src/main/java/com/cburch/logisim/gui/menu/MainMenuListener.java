@@ -30,7 +30,6 @@ package com.cburch.logisim.gui.menu;
 
 import com.cburch.draw.model.CanvasModelEvent;
 import com.cburch.draw.model.CanvasModelListener;
-import com.cburch.logisim.Main;
 import com.cburch.logisim.circuit.Circuit;
 import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.Simulator;
@@ -41,8 +40,6 @@ import com.cburch.logisim.gui.appear.RevertAppearanceAction;
 import com.cburch.logisim.gui.generic.CardPanel;
 import com.cburch.logisim.gui.main.ExportImage;
 import com.cburch.logisim.gui.main.Frame;
-import com.cburch.logisim.gui.main.Print;
-import com.cburch.logisim.gui.main.StatisticsDialog;
 import com.cburch.logisim.gui.menu.LogisimMenuBar;
 import com.cburch.logisim.gui.menu.ProjectCircuitActions;
 import com.cburch.logisim.gui.menu.SimulateListener;
@@ -63,14 +60,11 @@ public class MainMenuListener extends MenuListener {
       Project proj = frame.getProject();
       if (src == LogisimMenuBar.EXPORT_IMAGE) {
         ExportImage.doExport(proj);
-      } else if (src == LogisimMenuBar.PRINT) {
-        Print.doPrint(proj);
       }
     }
 
     public void register() {
       menubar.addActionListener(LogisimMenuBar.EXPORT_IMAGE, this);
-      menubar.addActionListener(LogisimMenuBar.PRINT, this);
     }
   }
 
@@ -86,10 +80,6 @@ public class MainMenuListener extends MenuListener {
       Circuit cur = proj == null ? null : proj.getCurrentCircuit();
       if (src == LogisimMenuBar.ADD_CIRCUIT) {
         ProjectCircuitActions.doAddCircuit(proj);
-      } else if (src == LogisimMenuBar.ADD_VHDL) {
-        ProjectCircuitActions.doAddVhdl(proj);
-      } else if (src == LogisimMenuBar.IMPORT_VHDL) {
-        ProjectCircuitActions.doImportVhdl(proj);
       } else if (src == LogisimMenuBar.MOVE_CIRCUIT_UP) {
         ProjectCircuitActions.doMoveCircuit(proj, cur, -1);
       } else if (src == LogisimMenuBar.MOVE_CIRCUIT_DOWN) {
@@ -107,10 +97,6 @@ public class MainMenuListener extends MenuListener {
           frame.setEditorView(viewAppearance ? Frame.EDIT_LAYOUT : Frame.EDIT_APPEARANCE);
       } else if (src == LogisimMenuBar.REVERT_APPEARANCE) {
         proj.doAction(new RevertAppearanceAction(cur));
-      } else if (src == LogisimMenuBar.ANALYZE_CIRCUIT && Main.ANALYZE) {
-        ProjectCircuitActions.doAnalyze(proj, cur);
-      } else if (src == LogisimMenuBar.CIRCUIT_STATS) {
-        StatisticsDialog.show(frame, proj.getLogisimFile(), cur);
       }
     }
 
@@ -139,8 +125,6 @@ public class MainMenuListener extends MenuListener {
       }
 
       menubar.setEnabled(LogisimMenuBar.ADD_CIRCUIT, true);
-      menubar.setEnabled(LogisimMenuBar.ADD_VHDL, true);
-      menubar.setEnabled(LogisimMenuBar.IMPORT_VHDL, true);
       menubar.setEnabled(LogisimMenuBar.MOVE_CIRCUIT_UP, canMoveUp);
       menubar.setEnabled(LogisimMenuBar.MOVE_CIRCUIT_DOWN, canMoveDown);
       menubar.setEnabled(LogisimMenuBar.SET_MAIN_CIRCUIT, canSetMain);
@@ -149,8 +133,6 @@ public class MainMenuListener extends MenuListener {
       menubar.setEnabled(LogisimMenuBar.EDIT_APPEARANCE, viewLayout);
       menubar.setEnabled(LogisimMenuBar.TOGGLE_APPEARANCE, true);
       menubar.setEnabled(LogisimMenuBar.REVERT_APPEARANCE, canRevert);
-      menubar.setEnabled(LogisimMenuBar.ANALYZE_CIRCUIT, true);
-      menubar.setEnabled(LogisimMenuBar.CIRCUIT_STATS, true);
       fireEnableChanged();
     }
 
@@ -215,8 +197,6 @@ public class MainMenuListener extends MenuListener {
       }
 
       menubar.addActionListener(LogisimMenuBar.ADD_CIRCUIT, this);
-      menubar.addActionListener(LogisimMenuBar.ADD_VHDL, this);
-      menubar.addActionListener(LogisimMenuBar.IMPORT_VHDL, this);
       menubar.addActionListener(LogisimMenuBar.MOVE_CIRCUIT_UP, this);
       menubar.addActionListener(LogisimMenuBar.MOVE_CIRCUIT_DOWN, this);
       menubar.addActionListener(LogisimMenuBar.SET_MAIN_CIRCUIT, this);
@@ -225,8 +205,6 @@ public class MainMenuListener extends MenuListener {
       menubar.addActionListener(LogisimMenuBar.EDIT_APPEARANCE, this);
       menubar.addActionListener(LogisimMenuBar.TOGGLE_APPEARANCE, this);
       menubar.addActionListener(LogisimMenuBar.REVERT_APPEARANCE, this);
-      menubar.addActionListener(LogisimMenuBar.ANALYZE_CIRCUIT, this);
-      menubar.addActionListener(LogisimMenuBar.CIRCUIT_STATS, this);
 
       computeEnabled();
     }

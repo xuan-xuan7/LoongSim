@@ -31,6 +31,8 @@ package com.cburch.logisim.gui.chronogram.chronogui;
 import static com.cburch.logisim.gui.Strings.S;
 
 import com.cburch.logisim.circuit.Simulator;
+import com.cburch.logisim.circuit.SimulatorEvent;
+import com.cburch.logisim.circuit.SimulatorListener;
 import com.cburch.logisim.gui.chronogram.chronodata.ChronoData;
 import com.cburch.logisim.gui.chronogram.chronodata.ChronoDataWriter;
 import com.cburch.logisim.gui.chronogram.chronodata.ChronoModelEventHandler;
@@ -41,6 +43,9 @@ import com.cburch.logisim.gui.generic.LFrame;
 import com.cburch.logisim.gui.generic.OptionPane;
 import com.cburch.logisim.gui.icons.SimulationIcon;
 import com.cburch.logisim.gui.log.LogFrame;
+import com.cburch.logisim.gui.log.LogPanel;
+import com.cburch.logisim.gui.log.ModelEvent;
+import com.cburch.logisim.gui.log.ModelListener;
 import com.cburch.logisim.proj.Project;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -56,21 +61,18 @@ import java.awt.event.WindowListener;
 import java.io.File;
 import java.util.prefs.Preferences;
 import javax.swing.JButton;
-import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JMenu;
-import javax.swing.JMenuBar;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 
 /** Main chronogram JFrame Creates the chronogram */
-public class ChronoFrame extends LFrame implements KeyListener, ActionListener, WindowListener {
+public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
   JFileChooser fc;
 
   /** Listener to the button, the scrollbars, splitPane divider */
@@ -85,63 +87,32 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     /** Load or export button event handler */
     @Override
     public void actionPerformed(ActionEvent e) {
-      // load a chronogram from a file
-      if ("load".equals(e.getActionCommand())) {
-        final JFileChooser fc = new JFileChooser();
-        int returnVal = fc.showOpenDialog(chronoFrame);
-        if (returnVal == JFileChooser.APPROVE_OPTION) {
-          chronoFrame.loadFile(fc.getSelectedFile().getAbsolutePath());
+      if ("play".equals(e.getActionCommand())) {
+        if (simulator != null) {
+          simulator.setIsRunning(!simulator.isRunning());
+          syncSimButtons();
         }
-
-        // export a chronogram to a file
-      } else if ("export".equals(e.getActionCommand())) {
-        final JFileChooser fc = new JFileChooser();
-        int returnVal = fc.showSaveDialog(chronoFrame);
-        if (returnVal == JFileChooser.APPROVE_OPTION) {
-          chronoFrame.exportFile(fc.getSelectedFile().getAbsolutePath());
-        }
-
-      } else if ("exportImg".equals(e.getActionCommand())) {
-        fc = new JFileChooser();
-        int returnVal = fc.showSaveDialog(ChronoFrame.this);
-        if (returnVal == JFileChooser.APPROVE_OPTION) {
-          File file = fc.getSelectedFile();
-
-          // add .png to the filename if the user forgot
-          if (!fc.getSelectedFile().getAbsolutePath().endsWith(".png")) {
-            file = new File(fc.getSelectedFile() + ".png");
-          }
-          exportImage(file);
-        }
-
-      } else if ("play".equals(e.getActionCommand())) {
-        if (simulator.isRunning()) {
-          SIMSTOPICON.setType(SimulationIcon.SIM_PAUSE);
-        } else {
-          SIMSTOPICON.setType(SimulationIcon.SIM_PLAY);
-        }
-        simulator.setIsRunning(!simulator.isRunning());
       } else if ("step".equals(e.getActionCommand())) {
-        simulator.step();
+        if (simulator != null) {
+          simulator.step();
+        }
       } else if ("tplay".equals(e.getActionCommand())) {
-        if (simulator.isTicking()) {
-          SIMENABLEICON.setType(SimulationIcon.SIM_DISABLE);
-        } else {
-          SIMENABLEICON.setType(SimulationIcon.SIM_ENABLE);
+        if (simulator != null) {
+          if (!simulator.isRunning()) {
+            simulator.setIsRunning(true);
+          }
+          simulator.setIsTicking(!simulator.isTicking());
+          syncSimButtons();
         }
-        simulator.setIsTicking(!simulator.isTicking());
       } else if ("thalf".equals(e.getActionCommand())) {
-        simulator.tick(1);
-      } else if ("tfull".equals(e.getActionCommand())) {
-        simulator.tick(2);
-      } else if ("selectSignals".equals(e.getActionCommand())) {
-        if (logFrame != null) {
-          logFrame.setVisible(true);
-          logFrame.toFront();
+        if (simulator != null) {
+          if (!simulator.isRunning()) simulator.setIsRunning(true);
+          simulator.tick(1);
         }
-      } else if ("refreshSignals".equals(e.getActionCommand())) {
-        if (project != null) {
-          project.openChronoFrame();
+      } else if ("tfull".equals(e.getActionCommand())) {
+        if (simulator != null) {
+          if (!simulator.isRunning()) simulator.setIsRunning(true);
+          simulator.tick(2);
         }
       }
     }
@@ -164,11 +135,9 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
   private LogFrame logFrame;
   // top bar
   private JPanel topBar;
-  private JButton chooseFileButton;
-  private JButton exportDataInFile;
-  private JButton exportDataToImage;
   private JLabel statusLabel;
-  // split pane
+  // split pane & tabs
+  private JTabbedPane tabbedPane;
   private RightPanel rightPanel;
   private LeftPanel leftPanel;
   private CommonPanelParam commonPanelParam;
@@ -176,6 +145,14 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
   private JScrollPane rightScroll;
   private JSplitPane mainSplitPane;
   private TimelineParam timelineParam;
+  private boolean selectionDirty;
+  private final ModelListener selectionWatcher = new ModelListener() {
+    @Override public void entryAdded(ModelEvent event, com.cburch.logisim.data.Value[] values) {}
+    @Override public void filePropertyChanged(ModelEvent event) {}
+    @Override public void selectionChanged(ModelEvent event) {
+      selectionDirty = true;
+    }
+  };
   // event managers
   private MyListener myListener = new MyListener(this);
   private DrawAreaEventManager mDrawAreaEventManager;
@@ -185,13 +162,17 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
   // mode
   private boolean realTimeMode;
   private ChronoModelEventHandler chronoModelEventHandler;
-  // menu
-  private JMenuBar winMenuBar;
-  private JCheckBoxMenuItem ontopItem;
-
-  private JMenuItem close;
-  private final static SimulationIcon SIMSTOPICON = new SimulationIcon(SimulationIcon.SIM_PAUSE);
-  private final static SimulationIcon SIMENABLEICON = new SimulationIcon(SimulationIcon.SIM_ENABLE);
+  private final SimulationIcon simStopIcon = new SimulationIcon(SimulationIcon.SIM_PAUSE);
+  private final SimulationIcon simEnableIcon = new SimulationIcon(SimulationIcon.SIM_ENABLE);
+  private JButton playButton;
+  private JButton tplayButton;
+  private final SimulatorListener simListener = new SimulatorListener() {
+    @Override public void propagationCompleted(SimulatorEvent e) {}
+    @Override public void tickCompleted(SimulatorEvent e) {}
+    @Override public void simulatorStateChanged(SimulatorEvent e) {
+      SwingUtilities.invokeLater(ChronoFrame.this::syncSimButtons);
+    }
+  };
 
   /** Offline mode ChronoFrame constructor */
   public ChronoFrame(Project prj) {
@@ -211,32 +192,28 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     commonPanelParam = new CommonPanelParam(20, 38);
     project = prj;
     simulator = prj.getSimulator();
+    if (simulator != null) {
+      simulator.addSimulatorListener(simListener);
+    }
     chronogramData = new ChronoData();
     try {
       chronoModelEventHandler = new ChronoModelEventHandler(this, logFrame.getModel(), prj);
+      if (logFrame.getModel() != null) {
+        logFrame.getModel().addModelListener(selectionWatcher);
+      }
       createMainStructure();
       fillMainSPlitPane();
 
       if (chronogramData.size() == 0) {
         statusLabel.setText(S.get("SimStatusNoSignal"));
       } else {
+        tabbedPane.setSelectedComponent(mainSplitPane);
         statusLabel.setText(S.get("SimStatusCurrentScheme"));
       }
 
     } catch (NoSysclkException ex) {
       createMainStructure();
       statusLabel.setText(S.get("SimStatusNoSysclk"));
-    }
-  }
-
-  @Override
-  public void actionPerformed(ActionEvent ae) {
-    Object src = ae.getSource();
-    if (src == ontopItem) {
-      ae.paramString();
-      setAlwaysOnTop(ontopItem.getState());
-    } else if (src == close) {
-      setVisible(false);
     }
   }
 
@@ -252,57 +229,14 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     mainPanel.addKeyListener(this);
     addWindowListener(this);
 
-    // menu bar
-    winMenuBar = new JMenuBar();
-    JMenu windowMenu = new JMenu("窗口");
-    windowMenu.setMnemonic('W');
-    ontopItem = new JCheckBoxMenuItem("窗口置顶", true);
-    ontopItem.addActionListener(this);
-    close = new JMenuItem("关闭");
-    close.addActionListener(this);
-    windowMenu.add(ontopItem);
-    windowMenu.addSeparator();
-    windowMenu.add(close);
-    winMenuBar.add(windowMenu);
-    winMenuBar.setFocusable(false);
-    setJMenuBar(winMenuBar);
-    // setAlwaysOnTop(true);
-
     // top bar
-    Dimension buttonSize = new Dimension(130, 25);
     topBar = new JPanel();
     topBar.setLayout(new FlowLayout(FlowLayout.LEFT));
-
-    // external file
-    chooseFileButton = new JButton(S.get("ButtonLoad"));
-    chooseFileButton.setActionCommand("load");
-    chooseFileButton.addActionListener(myListener);
-    chooseFileButton.setPreferredSize(buttonSize);
-    chooseFileButton.setFocusable(false);
-
-    // export
-    exportDataInFile = new JButton(S.get("ButtonExport"));
-    exportDataInFile.setActionCommand("export");
-    exportDataInFile.addActionListener(myListener);
-    exportDataInFile.setPreferredSize(buttonSize);
-    exportDataInFile.setFocusable(false);
-
-    exportDataToImage = new JButton(S.get("ButtonExportAsImage"));
-    exportDataToImage.setActionCommand("exportImg");
-    exportDataToImage.addActionListener(myListener);
-    exportDataToImage.setPreferredSize(buttonSize);
-    exportDataToImage.setFocusable(false);
 
     // Toolbar
     JToolBar bar = new JToolBar();
     bar.setFocusable(false);
-    JButton playButton;
-    playButton = new JButton(SIMSTOPICON);
-    if (simulator != null && simulator.isRunning()) {
-      SIMSTOPICON.setType(SimulationIcon.SIM_PAUSE);
-    } else {
-      SIMSTOPICON.setType(SimulationIcon.SIM_PLAY);
-    }
+    playButton = new JButton(simStopIcon);
     playButton.setActionCommand("play");
     playButton.addActionListener(myListener);
     playButton.setToolTipText("开始/暂停仿真");
@@ -314,17 +248,13 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     stepButton.setToolTipText("单步仿真");
     stepButton.setFocusable(false);
     bar.add(stepButton);
-    JButton tplayButton = new JButton(SIMENABLEICON);
-    if (simulator != null && simulator.isTicking()) {
-      SIMENABLEICON.setType(SimulationIcon.SIM_DISABLE);
-    } else {
-      SIMENABLEICON.setType(SimulationIcon.SIM_ENABLE);
-    }
+    tplayButton = new JButton(simEnableIcon);
     tplayButton.setActionCommand("tplay");
     tplayButton.addActionListener(myListener);
     tplayButton.setToolTipText("开启/停止连续时钟");
     tplayButton.setFocusable(false);
     bar.add(tplayButton);
+    syncSimButtons();
     JButton thalfButton = new JButton(new SimulationIcon(SimulationIcon.SIM_HALF_TICK));
     thalfButton.setActionCommand("thalf");
     thalfButton.addActionListener(myListener);
@@ -337,35 +267,34 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     tfullButton.setToolTipText("全周期时钟");
     tfullButton.setFocusable(false);
     bar.add(tfullButton);
-    bar.addSeparator();
-    JButton selectSignalsBtn = new JButton("选择信号…");
-    selectSignalsBtn.setActionCommand("selectSignals");
-    selectSignalsBtn.addActionListener(myListener);
-    selectSignalsBtn.setToolTipText("在日志窗口中添加或调整要观察的波形信号");
-    selectSignalsBtn.setFocusable(false);
-    bar.add(selectSignalsBtn);
-    JButton refreshSignalsBtn = new JButton("刷新信号");
-    refreshSignalsBtn.setActionCommand("refreshSignals");
-    refreshSignalsBtn.addActionListener(myListener);
-    refreshSignalsBtn.setToolTipText("按当前已选信号重新加载实时波形");
-    refreshSignalsBtn.setFocusable(false);
-    bar.add(refreshSignalsBtn);
 
     mainPanel.add(BorderLayout.NORTH, bar);
 
     statusLabel = new JLabel();
-    topBar.add(chooseFileButton);
-    topBar.add(exportDataInFile);
-    topBar.add(exportDataToImage);
     topBar.add(new JLabel(S.get("SimStatusName")));
     topBar.add(statusLabel);
     mainPanel.add(BorderLayout.SOUTH, topBar);
 
-    // split pane
+    // split pane inside 3-tabbed workspace
     mainSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-    mainPanel.add(BorderLayout.CENTER, mainSplitPane);
+    tabbedPane = new JTabbedPane();
+    if (logFrame != null) {
+      LogPanel selectionPanel = logFrame.createSelectionPanel();
+      tabbedPane.addTab(selectionPanel.getTitle(), selectionPanel);
+    }
+    tabbedPane.addTab("波形显示", mainSplitPane);
+    if (logFrame != null) {
+      LogPanel tablePanel = logFrame.createTablePanel();
+      tabbedPane.addTab(tablePanel.getTitle(), tablePanel);
+    }
+    tabbedPane.addChangeListener(e -> {
+      if (tabbedPane.getSelectedComponent() == mainSplitPane && selectionDirty) {
+        rebuildWaveformFromSelection();
+      }
+    });
+    mainPanel.add(BorderLayout.CENTER, tabbedPane);
 
-    setTitle(S.get("ChronoTitle") + ": " + project.getLogisimFile().getDisplayName());
+    setTitle("时序波形图: " + (project == null ? "" : project.getLogisimFile().getDisplayName()));
     setResizable(true);
     setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
     setSize(new Dimension(1024, 768));
@@ -467,7 +396,11 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
   }
 
   public int getVisibleSignalsWidth() {
-    return mainSplitPane.getRightComponent().getWidth();
+    if (mainSplitPane == null || mainSplitPane.getRightComponent() == null) {
+      return Math.max(200, getWidth() - dividerLocation);
+    }
+    int w = mainSplitPane.getRightComponent().getWidth();
+    return w > 0 ? w : Math.max(200, getWidth() - dividerLocation);
   }
 
   public boolean isRealTimeMode() {
@@ -514,21 +447,54 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
    *
    * @param force If true, calls SwingUtilities.updateComponentTreeUI(this);
    */
-  public void repaintAll(boolean force) {
-    rightPanel.repaintAll();
+  private void rebuildWaveformFromSelection() {
+    selectionDirty = false;
+    if (logFrame == null || logFrame.getModel() == null) return;
+    if (chronoModelEventHandler != null) {
+      logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    }
+    chronogramData = new ChronoData();
+    try {
+      chronoModelEventHandler = new ChronoModelEventHandler(this, logFrame.getModel(), project);
+      rightPanel = null;
+      fillMainSPlitPane();
+      if (chronogramData.size() == 0) {
+        statusLabel.setText(S.get("SimStatusNoSignal"));
+      } else {
+        statusLabel.setText(S.get("SimStatusCurrentScheme"));
+      }
+    } catch (NoSysclkException ex) {
+      statusLabel.setText(S.get("SimStatusNoSysclk"));
+    }
+  }
 
+  private void syncSimButtons() {
+    boolean running = simulator != null && simulator.isRunning();
+    boolean ticking = simulator != null && simulator.isTicking();
+    simStopIcon.setType(running ? SimulationIcon.SIM_PAUSE : SimulationIcon.SIM_PLAY);
+    simEnableIcon.setType(ticking ? SimulationIcon.SIM_DISABLE : SimulationIcon.SIM_ENABLE);
+    if (playButton != null) playButton.repaint();
+    if (tplayButton != null) tplayButton.repaint();
+  }
+
+  public void repaintAll(boolean force) {
+    if (rightPanel == null) return;
+    rightPanel.repaintAll();
+    if (mDrawAreaManager != null) {
+      mDrawAreaManager.refreshSignalsValues();
+    }
     if (this.isRealTimeMode()) {
-      Runnable refreshScroll =
-          new Runnable() {
-            @Override
-            public void run() {
-              // keeps the scrolling bar at the top right, to follow the
-              // last added data
-              rightScroll.getHorizontalScrollBar().setValue(rightPanel.getSignalWidth());
-              SwingUtilities.updateComponentTreeUI(ChronoFrame.this);
-            }
-          };
-      SwingUtilities.invokeLater(refreshScroll);
+      Runnable refreshScroll = () -> {
+        if (rightScroll == null || rightPanel == null) return;
+        rightPanel.revalidate();
+        rightScroll.revalidate();
+        int viewportW = rightScroll.getViewport() == null ? 0 : rightScroll.getViewport().getWidth();
+        int targetScroll = Math.max(0, rightPanel.getSignalWidth() - viewportW);
+        rightScroll.getHorizontalScrollBar().setValue(targetScroll);
+        rightPanel.repaint();
+      };
+      if (SwingUtilities.isEventDispatchThread()) refreshScroll.run();
+      else SwingUtilities.invokeLater(refreshScroll);
     }
     if (force) {
       SwingUtilities.updateComponentTreeUI(this);
@@ -566,15 +532,27 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
 
   @Override
   public void windowClosing(WindowEvent we) {
-    if (logFrame != null && chronoModelEventHandler != null) {
-      logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    if (simulator != null) {
+      simulator.removeSimulatorListener(simListener);
+    }
+    if (logFrame != null && logFrame.getModel() != null) {
+      logFrame.getModel().removeModelListener(selectionWatcher);
+      if (chronoModelEventHandler != null) {
+        logFrame.getModel().removeModelListener(chronoModelEventHandler);
+      }
     }
   }
 
   @Override
   public void dispose() {
-    if (logFrame != null && chronoModelEventHandler != null) {
-      logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    if (simulator != null) {
+      simulator.removeSimulatorListener(simListener);
+    }
+    if (logFrame != null && logFrame.getModel() != null) {
+      logFrame.getModel().removeModelListener(selectionWatcher);
+      if (chronoModelEventHandler != null) {
+        logFrame.getModel().removeModelListener(chronoModelEventHandler);
+      }
     }
     super.dispose();
   }

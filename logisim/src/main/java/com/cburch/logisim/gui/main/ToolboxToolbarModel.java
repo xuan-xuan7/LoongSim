@@ -44,7 +44,6 @@ import java.util.List;
 class ToolboxToolbarModel extends AbstractToolbarModel implements MenuListener.EnabledListener {
   private Frame frame;
   private LogisimToolbarItem itemAdd;
-  private LogisimToolbarItem itemAddVhdl;
   private LogisimToolbarItem itemUp;
   private LogisimToolbarItem itemDown;
   private LogisimToolbarItem itemAppearance;
@@ -54,14 +53,13 @@ class ToolboxToolbarModel extends AbstractToolbarModel implements MenuListener.E
   public ToolboxToolbarModel(Frame frame, MenuListener menu) {
     this.frame = frame;
     itemAdd = new LogisimToolbarItem(menu, new ProjectAddIcon(false), LogisimMenuBar.ADD_CIRCUIT, S.getter("projectAddCircuitTip"));
-    itemAddVhdl = new LogisimToolbarItem(menu, new ProjectAddIcon(), LogisimMenuBar.ADD_VHDL, S.getter("projectAddVhdlItem"));
     itemUp = new LogisimToolbarItem(menu, new FatArrowIcon(Direction.NORTH), LogisimMenuBar.MOVE_CIRCUIT_UP, S.getter("projectMoveCircuitUpTip"));
     itemDown = new LogisimToolbarItem(menu, new FatArrowIcon(Direction.SOUTH), LogisimMenuBar.MOVE_CIRCUIT_DOWN, S.getter("projectMoveCircuitDownTip"));
     itemAppearance = new LogisimToolbarItem(menu, new AppearEditIcon(),LogisimMenuBar.TOGGLE_APPEARANCE,S.getter("projectEditAppearanceTip"));
     itemDelete = new LogisimToolbarItem(menu, new ProjectAddIcon(true), LogisimMenuBar.REMOVE_CIRCUIT, S.getter("projectRemoveCircuitTip"));
 
     items = UnmodifiableList.create( new ToolbarItem[] {
-              itemAdd, itemAddVhdl, itemUp, itemDown, itemAppearance, itemDelete,
+              itemAdd, itemUp, itemDown, itemAppearance, itemDelete,
             });
 
     menu.addEnabledListener(this);

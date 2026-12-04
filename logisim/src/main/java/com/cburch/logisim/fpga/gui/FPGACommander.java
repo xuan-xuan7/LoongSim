@@ -43,7 +43,6 @@ import com.cburch.logisim.fpga.file.BoardReaderClass;
 import com.cburch.logisim.fpga.settings.VendorSoftware;
 import com.cburch.logisim.gui.generic.OptionPane;
 import com.cburch.logisim.gui.icons.ProjectAddIcon;
-import com.cburch.logisim.gui.prefs.PreferencesFrame;
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.proj.ProjectEvent;
@@ -361,8 +360,6 @@ public class FPGACommander
   public void actionPerformed(ActionEvent e) {
     if (e.getActionCommand().equals("annotate")) {
       Annotate(annotationList.getSelectedIndex() == 0);
-    } else if (e.getActionCommand().equals("Settings")) {
-      PreferencesFrame.showFPGAPreferences();
     } else if (e.getActionCommand().equals("ToolPath")) {
       selectToolPath(MyBoardInformation.fpga.getVendor());
       HandleHDLOnly();

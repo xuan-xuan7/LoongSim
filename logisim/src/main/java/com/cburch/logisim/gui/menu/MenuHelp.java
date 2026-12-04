@@ -32,7 +32,6 @@ import static com.cburch.logisim.gui.Strings.S;
 
 import com.cburch.logisim.gui.generic.LFrame;
 import com.cburch.logisim.gui.generic.OptionPane;
-import com.cburch.logisim.gui.start.About;
 import com.cburch.logisim.gui.start.UpdateDialog;
 import com.cburch.logisim.util.MacCompatibility;
 import java.awt.Dimension;
@@ -53,7 +52,6 @@ class MenuHelp extends JMenu implements ActionListener {
   private JMenuItem tutorial = new JMenuItem();
   private JMenuItem guide = new JMenuItem();
   private JMenuItem library = new JMenuItem();
-  private JMenuItem about = new JMenuItem();
   private JMenuItem checkUpdates = new JMenuItem();
   private HelpSet helpSet;
   private String helpSetUrl = "";
@@ -66,7 +64,6 @@ class MenuHelp extends JMenu implements ActionListener {
     tutorial.addActionListener(this);
     guide.addActionListener(this);
     library.addActionListener(this);
-    about.addActionListener(this);
     checkUpdates.addActionListener(this);
 
     add(tutorial);
@@ -74,10 +71,6 @@ class MenuHelp extends JMenu implements ActionListener {
     add(library);
     addSeparator();
     add(checkUpdates);
-    if (!MacCompatibility.isAboutAutomaticallyPresent()) {
-      addSeparator();
-      add(about);
-    }
   }
 
   public void actionPerformed(ActionEvent e) {
@@ -88,8 +81,6 @@ class MenuHelp extends JMenu implements ActionListener {
       showHelp("tutorial");
     } else if (src == library) {
       showHelp("libs");
-    } else if (src == about) {
-      About.showAboutDialog(menubar.getParentWindow());
     } else if (src == checkUpdates) {
       UpdateDialog.show(menubar.getParentWindow());
     }
@@ -149,7 +140,6 @@ class MenuHelp extends JMenu implements ActionListener {
     tutorial.setText(S.get("helpTutorialItem"));
     guide.setText(S.get("helpGuideItem"));
     library.setText(S.get("helpLibraryItem"));
-    about.setText(S.get("helpAboutItem"));
     checkUpdates.setText(S.get("helpCheckUpdatesItem"));
     if (helpFrame != null) {
       helpFrame.setLocale(Locale.getDefault());

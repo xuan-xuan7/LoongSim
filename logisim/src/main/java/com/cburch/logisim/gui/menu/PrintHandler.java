@@ -69,9 +69,7 @@ public abstract class PrintHandler implements Printable {
 
   public void actionPerformed(ActionEvent e) {
     Object src = e.getSource();
-    if (src == LogisimMenuBar.PRINT)
-      print();
-    else if (src == LogisimMenuBar.EXPORT_IMAGE)
+    if (src == LogisimMenuBar.EXPORT_IMAGE)
       exportImage();
   }
 

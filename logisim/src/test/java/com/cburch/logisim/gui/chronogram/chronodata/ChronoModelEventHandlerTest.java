@@ -49,8 +49,19 @@ public class ChronoModelEventHandlerTest {
       LogFrame lf = seqProj.getLogFrame();
       assertTrue(lf.ensureDefaultSignalsSelected());
       assertEquals(2, lf.getModel().getSelection().size());
+      seqProj.getSimulator().setIsRunning(false);
       ChronoFrame cf = seqProj.getChronoFrame(true);
       assertTrue(cf.getChronoData().size() > 0);
+      int initialWidth = cf.getRightPanel().getSignalWidth();
+      // Drive two clock half-ticks synchronously and notify LogFrame model
+      seqProj.getCircuitState().getPropagator().tick();
+      seqProj.getCircuitState().getPropagator().propagate();
+      lf.getModel().propagationCompleted();
+      seqProj.getCircuitState().getPropagator().tick();
+      seqProj.getCircuitState().getPropagator().propagate();
+      lf.getModel().propagationCompleted();
+      assertTrue("Expected waveform width to grow after clock edges",
+          cf.getRightPanel().getSignalWidth() > initialWidth);
       cf.dispose();
       lf.dispose();
     } finally {

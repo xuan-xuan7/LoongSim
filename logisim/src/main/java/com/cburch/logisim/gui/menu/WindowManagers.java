@@ -28,11 +28,8 @@
 
 package com.cburch.logisim.gui.menu;
 
-import com.cburch.logisim.Main;
-import com.cburch.logisim.analyze.gui.AnalyzerManager;
 import com.cburch.logisim.file.LibraryEvent;
 import com.cburch.logisim.file.LibraryListener;
-import com.cburch.logisim.gui.prefs.PreferencesFrame;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.proj.ProjectEvent;
 import com.cburch.logisim.proj.ProjectListener;
@@ -106,8 +103,6 @@ public class WindowManagers {
   public static void initialize() {
     if (!initialized) {
       initialized = true;
-      if (Main.ANALYZE) AnalyzerManager.initialize();
-      PreferencesFrame.initializeManager();
       Projects.addPropertyChangeListener(Projects.projectListProperty, myListener);
       computeListeners();
     }

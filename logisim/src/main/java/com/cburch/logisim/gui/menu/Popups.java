@@ -30,13 +30,11 @@ package com.cburch.logisim.gui.menu;
 
 import static com.cburch.logisim.gui.Strings.S;
 
-import com.cburch.logisim.Main;
 import com.cburch.logisim.circuit.Circuit;
 import com.cburch.logisim.file.LoadedLibrary;
 import com.cburch.logisim.file.Loader;
 import com.cburch.logisim.file.LogisimFile;
 import com.cburch.logisim.gui.main.Frame;
-import com.cburch.logisim.gui.main.StatisticsDialog;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.tools.AddTool;
 import com.cburch.logisim.tools.Library;
@@ -56,8 +54,6 @@ public class Popups {
     Project proj;
     /* Tool tool; */
     Circuit circuit;
-    JMenuItem analyze = new JMenuItem(S.get("projectAnalyzeCircuitItem"));
-    JMenuItem stats = new JMenuItem(S.get("projectGetCircuitStatisticsItem"));
     JMenuItem main = new JMenuItem(S.get("projectSetAsMainItem"));
     JMenuItem remove = new JMenuItem(S.get("projectRemoveCircuitItem"));
     JMenuItem editLayout = new JMenuItem(S.get("projectEditCircuitLayoutItem"));
@@ -73,12 +69,6 @@ public class Popups {
       editLayout.addActionListener(this);
       add(editAppearance);
       editAppearance.addActionListener(this);
-      if (Main.ANALYZE) {
-        add(analyze);
-        analyze.addActionListener(this);
-      }
-      add(stats);
-      stats.addActionListener(this);
       addSeparator();
       add(main);
       main.addActionListener(this);
@@ -107,11 +97,6 @@ public class Popups {
       } else if (source == editAppearance) {
         proj.setCurrentCircuit(circuit);
         proj.getFrame().setEditorView(Frame.EDIT_APPEARANCE);
-      } else if (source == analyze && Main.ANALYZE) {
-        ProjectCircuitActions.doAnalyze(proj, circuit);
-      } else if (source == stats) {
-        JFrame frame = (JFrame) SwingUtilities.getRoot(this);
-        StatisticsDialog.show(frame, proj.getLogisimFile(), circuit);
       } else if (source == main) {
         ProjectCircuitActions.doSetAsMainCircuit(proj, circuit);
       } else if (source == remove) {

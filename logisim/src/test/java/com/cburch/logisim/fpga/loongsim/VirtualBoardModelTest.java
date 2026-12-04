@@ -53,6 +53,7 @@ public class VirtualBoardModelTest {
     Project project = new Project(file);
     file.getCircuits().forEach(c -> c.SetProject(project));
     try {
+      project.getSimulator().setIsRunning(false);
       Circuit circuit = file.getMainCircuit();
       List<FpgaPort> ports = List.of(
           new FpgaPort("data_in", FpgaResource.Direction.INPUT, 4, "data_in", Map.of()),

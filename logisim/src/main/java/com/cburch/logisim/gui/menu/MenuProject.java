@@ -30,11 +30,9 @@ package com.cburch.logisim.gui.menu;
 
 import static com.cburch.logisim.gui.Strings.S;
 
-import com.cburch.logisim.Main;
 import com.cburch.logisim.proj.Project;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 
@@ -51,9 +49,6 @@ class MenuProject extends Menu {
         ProjectLibraryActions.doLoadJarLibrary(proj);
       } else if (src == unload) {
         ProjectLibraryActions.doUnloadLibraries(proj);
-      } else if (src == options) {
-        JFrame frame = proj.getOptionsFrame(true);
-        frame.setVisible(true);
       }
     }
   }
@@ -64,8 +59,6 @@ class MenuProject extends Menu {
   private MyListener myListener = new MyListener();
 
   private MenuItemImpl addCircuit = new MenuItemImpl(this, LogisimMenuBar.ADD_CIRCUIT);
-  private MenuItemImpl addVhdl = new MenuItemImpl(this, LogisimMenuBar.ADD_VHDL);
-  private MenuItemImpl importVhdl = new MenuItemImpl(this, LogisimMenuBar.IMPORT_VHDL);
   private JMenu loadLibrary = new JMenu();
   private JMenuItem loadBuiltin = new JMenuItem();
   private JMenuItem loadLogisim = new JMenuItem();
@@ -79,16 +72,11 @@ class MenuProject extends Menu {
   private MenuItemImpl layout = new MenuItemImpl(this, LogisimMenuBar.EDIT_LAYOUT);
   private MenuItemImpl appearance = new MenuItemImpl(this, LogisimMenuBar.EDIT_APPEARANCE);
   private MenuItemImpl toggleLayoutAppearance = new MenuItemImpl(this,LogisimMenuBar.TOGGLE_APPEARANCE);
-  private MenuItemImpl analyze = new MenuItemImpl(this, LogisimMenuBar.ANALYZE_CIRCUIT);
-  private MenuItemImpl stats = new MenuItemImpl(this, LogisimMenuBar.CIRCUIT_STATS);
-  private JMenuItem options = new JMenuItem();
 
   MenuProject(LogisimMenuBar menubar) {
     this.menubar = menubar;
 
     menubar.registerItem(LogisimMenuBar.ADD_CIRCUIT, addCircuit);
-    menubar.registerItem(LogisimMenuBar.ADD_VHDL, addVhdl);
-    menubar.registerItem(LogisimMenuBar.IMPORT_VHDL, importVhdl);
     loadBuiltin.addActionListener(myListener);
     loadLogisim.addActionListener(myListener);
     loadJar.addActionListener(myListener);
@@ -101,19 +89,12 @@ class MenuProject extends Menu {
     menubar.registerItem(LogisimMenuBar.EDIT_LAYOUT, layout);
     menubar.registerItem(LogisimMenuBar.EDIT_APPEARANCE, appearance);
     menubar.registerItem(LogisimMenuBar.TOGGLE_APPEARANCE, toggleLayoutAppearance);
-    if (Main.ANALYZE) {
-      menubar.registerItem(LogisimMenuBar.ANALYZE_CIRCUIT, analyze);
-    }
-    menubar.registerItem(LogisimMenuBar.CIRCUIT_STATS, stats);
-    options.addActionListener(myListener);
 
     loadLibrary.add(loadBuiltin);
     loadLibrary.add(loadLogisim);
     loadLibrary.add(loadJar);
 
     add(addCircuit);
-    add(addVhdl);
-    add(importVhdl);
     add(loadLibrary);
     add(unload);
     addSeparator();
@@ -125,13 +106,6 @@ class MenuProject extends Menu {
     addSeparator();
     add(layout);
     add(appearance);
-    addSeparator();
-    if (Main.ANALYZE) {
-      add(analyze);
-    }
-    add(stats);
-    addSeparator();
-    add(options);
 
     boolean known = menubar.getProject() != null;
     loadLibrary.setEnabled(known);
@@ -139,7 +113,6 @@ class MenuProject extends Menu {
     loadLogisim.setEnabled(known);
     loadJar.setEnabled(known);
     unload.setEnabled(known);
-    options.setEnabled(known);
     computeEnabled();
   }
 
@@ -148,25 +121,19 @@ class MenuProject extends Menu {
     setEnabled(
         menubar.getProject() != null
             || addCircuit.hasListeners()
-            || addVhdl.hasListeners()
-            || importVhdl.hasListeners()
             || moveUp.hasListeners()
             || moveDown.hasListeners()
             || setAsMain.hasListeners()
             || remove.hasListeners()
             || layout.hasListeners()
             || revertAppearance.hasListeners()
-            || appearance.hasListeners()
-            || analyze.hasListeners()
-            || stats.hasListeners());
+            || appearance.hasListeners());
     menubar.fireEnableChanged();
   }
 
   public void localeChanged() {
     setText(S.get("projectMenu"));
     addCircuit.setText(S.get("projectAddCircuitItem"));
-    addVhdl.setText(S.get("projectAddVhdlItem"));
-    importVhdl.setText(S.get("projectImportVhdlItem"));
     loadLibrary.setText(S.get("projectLoadLibraryItem"));
     loadBuiltin.setText(S.get("projectLoadBuiltinItem"));
     loadLogisim.setText(S.get("projectLoadLogisimItem"));
@@ -179,8 +146,5 @@ class MenuProject extends Menu {
     revertAppearance.setText(S.get("projectRevertAppearanceItem"));
     layout.setText(S.get("projectEditCircuitLayoutItem"));
     appearance.setText(S.get("projectEditCircuitAppearanceItem"));
-    analyze.setText(S.get("projectAnalyzeCircuitItem"));
-    stats.setText(S.get("projectGetCircuitStatisticsItem"));
-    options.setText(S.get("projectOptionsItem"));
   }
 }
