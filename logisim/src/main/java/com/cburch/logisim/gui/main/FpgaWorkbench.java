@@ -2,12 +2,15 @@ package com.cburch.logisim.gui.main;
 
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.circuit.Circuit;
+import com.cburch.logisim.fpga.loongsim.FpgaBuildSummary;
+import com.cburch.logisim.fpga.loongsim.FpgaPort;
 import com.cburch.logisim.fpga.loongsim.LoongSimFpgaFlow;
 import com.cburch.logisim.fpga.loongsim.FpgaImplementation;
 import com.cburch.logisim.fpga.loongsim.FpgaImplementation.CableSelection;
 import com.cburch.logisim.fpga.loongsim.FpgaTargetPlatform;
 import com.cburch.logisim.fpga.loongsim.FpgaToolchain;
 import com.cburch.logisim.fpga.loongsim.LoongSimBoardCatalog;
+import com.cburch.logisim.fpga.loongsim.VirtualBoardModel;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.proj.ProjectEvent;
 import com.cburch.logisim.proj.ProjectListener;
@@ -50,9 +53,14 @@ final class FpgaWorkbench extends JFrame {
   private final JLabel yosysStatus = new JLabel("等待端口映射");
   private final JLabel implementationStatus = new JLabel("等待端口映射");
   private final JButton mappingButton = new JButton("1. 端口映射");
+  private final JButton emulateButton = new JButton("虚拟板卡仿真");
   private final JButton generateButton = new JButton("2. 生成位流");
   private final JButton detectButton = new JButton("检测设备");
   private final JButton programButton = new JButton("3. 下载到 FPGA");
+  private final JPanel summaryPanel = new JPanel();
+  private final JLabel summaryBadge = new JLabel();
+  private final JLabel summaryTimingLabel = new JLabel();
+  private final JLabel summaryResourceLabel = new JLabel();
   private final JComboBox<FpgaTargetPlatform> targetSelector =
       new JComboBox<>(FpgaTargetPlatform.values());
   private JLabel step3TitleLabel;
@@ -80,6 +88,9 @@ final class FpgaWorkbench extends JFrame {
   private java.nio.file.Path lastProjectDirectory;
   private String lastTopModule;
   private String lastBitstreamName = "design.bit";
+  private java.util.List<FpgaPort> lastPorts;
+  private java.util.Map<String, String> lastMappings;
+  private VirtualBoardFrame virtualBoardFrame;
 
   FpgaWorkbench(Window owner) {
     super("LoongSim · FPGA 实现");
@@ -184,7 +195,16 @@ final class FpgaWorkbench extends JFrame {
     cards.add(card("目标开发板", boardCardValue, boardCardNote));
     cards.add(card("综合", yosysStatus, "生成 Xilinx 综合网表"));
     cards.add(card("位流", implementationStatus, "布局布线与位流生成"));
-    panel.add(cards, BorderLayout.NORTH);
+    JPanel topSection = new JPanel();
+    topSection.setOpaque(false);
+    topSection.setLayout(new BoxLayout(topSection, BoxLayout.Y_AXIS));
+    cards.setAlignmentX(LEFT_ALIGNMENT);
+    topSection.add(cards);
+    initSummaryPanel();
+    summaryPanel.setAlignmentX(LEFT_ALIGNMENT);
+    topSection.add(Box.createVerticalStrut(12));
+    topSection.add(summaryPanel);
+    panel.add(topSection, BorderLayout.NORTH);
 
     output.setEditable(false);
     output.setLineWrap(false);
@@ -222,13 +242,16 @@ final class FpgaWorkbench extends JFrame {
     generateButton.setForeground(Color.WHITE);
     generateButton.setBackground(RED);
     mappingButton.setToolTipText("设置电路端口与板卡资源的对应关系");
+    emulateButton.setToolTipText("端口映射完成后，在软件内打开可交互虚拟实验箱验证电路");
     generateButton.setToolTipText("端口配置完成后，自动执行综合、布局布线并生成位流");
     programButton.setToolTipText("位流生成成功后，自动检查设备并下载到 FPGA");
     mappingButton.addActionListener(event -> configurePorts());
+    emulateButton.addActionListener(event -> openVirtualBoard());
     generateButton.addActionListener(event -> generateBitstream());
     detectButton.addActionListener(event -> detectDevice());
     programButton.addActionListener(event -> programDevice());
     buttons.add(mappingButton);
+    buttons.add(emulateButton);
     buttons.add(generateButton);
     buttons.add(programButton);
     JPanel utilities = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -311,6 +334,10 @@ final class FpgaWorkbench extends JFrame {
     buildingBitstream = false;
     lastProjectDirectory = null;
     lastTopModule = null;
+    lastPorts = null;
+    lastMappings = null;
+    closeVirtualBoard();
+    clearBuildSummary();
     lastBitstreamName = bitFileName;
     mappingComplete = false;
     synthesisComplete = false;
@@ -393,11 +420,13 @@ final class FpgaWorkbench extends JFrame {
         try {
           get();
           ensureDesignCurrent();
+          lastPorts = result.getPorts();
+          lastMappings = new java.util.LinkedHashMap<>(mappings);
           mappingStatus.setText("已映射");
           yosysStatus.setText("等待生成位流");
           implementationStatus.setText("等待生成位流");
           mappingComplete = true;
-          appendLog("端口映射完成。请点击“2. 生成位流”，软件会自动完成综合和布局布线。");
+          appendLog("端口映射完成。可点击“虚拟板卡仿真”先行交互验证，或点击“2. 生成位流”完成综合和布局布线。");
         } catch (Exception exception) {
           buildingBitstream = false;
           mappingStatus.setText("映射失败");
@@ -459,6 +488,7 @@ final class FpgaWorkbench extends JFrame {
     this.busy = busy;
     targetSelector.setEnabled(!busy);
     mappingButton.setEnabled(!busy);
+    emulateButton.setEnabled(!busy && mappingComplete && lastPorts != null && lastMappings != null);
     generateButton.setEnabled(!busy && mappingComplete && lastProjectDirectory != null);
     detectButton.setEnabled(!busy && !selectedPlatform().isRemote() && FpgaToolchain.isWindows());
     programButton.setEnabled(!busy && bitstreamComplete);
@@ -494,6 +524,10 @@ final class FpgaWorkbench extends JFrame {
       bitstreamComplete = false;
       lastProjectDirectory = null;
       lastTopModule = null;
+      lastPorts = null;
+      lastMappings = null;
+      closeVirtualBoard();
+      clearBuildSummary();
       mappingStatus.setText("未映射");
       yosysStatus.setText("等待端口映射");
       implementationStatus.setText("等待端口映射");
@@ -524,6 +558,7 @@ final class FpgaWorkbench extends JFrame {
   private void runImplementation() {
     if (busy || !synthesisComplete) return;
     bitstreamComplete = false;
+    clearBuildSummary();
     implementationStatus.setText("生成中");
     final java.nio.file.Path directory = lastProjectDirectory;
     final String top = lastTopModule;
@@ -535,6 +570,7 @@ final class FpgaWorkbench extends JFrame {
         }, () -> {
           bitstreamComplete = true;
           implementationStatus.setText("已生成");
+          showBuildSummary(directory.resolve("timing.json"));
           appendLog(platform.isRemote()
               ? "位流生成完成: " + directory.resolve(bitFileName) + "，请直接到工程目录上传至远程 FPGA 实验平台。"
               : "位流生成完成。请点击“3. 下载到 FPGA”；无需再次执行综合或布局布线。");
@@ -570,6 +606,10 @@ final class FpgaWorkbench extends JFrame {
       mappingComplete = false;
       synthesisComplete = false;
       bitstreamComplete = false;
+      lastPorts = null;
+      lastMappings = null;
+      closeVirtualBoard();
+      clearBuildSummary();
       mappingStatus.setText("需重新映射");
       yosysStatus.setText("等待端口映射");
       implementationStatus.setText("电路已修改");
@@ -578,6 +618,96 @@ final class FpgaWorkbench extends JFrame {
     };
     if (SwingUtilities.isEventDispatchThread()) updateUi.run();
     else SwingUtilities.invokeLater(updateUi);
+  }
+
+  private void initSummaryPanel() {
+    summaryPanel.setBackground(Color.WHITE);
+    summaryPanel.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(BORDER),
+        BorderFactory.createEmptyBorder(12, 16, 12, 16)));
+    summaryPanel.setLayout(new BoxLayout(summaryPanel, BoxLayout.Y_AXIS));
+
+    JPanel timingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    timingRow.setOpaque(false);
+    timingRow.setAlignmentX(LEFT_ALIGNMENT);
+    JLabel sectionTitle = new JLabel("综合与时序摘要");
+    sectionTitle.setForeground(MUTED);
+    sectionTitle.setFont(sectionTitle.getFont().deriveFont(Font.BOLD, AppPreferences.getScaled(12f)));
+    summaryBadge.setOpaque(true);
+    summaryBadge.setFont(summaryBadge.getFont().deriveFont(Font.BOLD, AppPreferences.getScaled(12f)));
+    summaryBadge.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+    summaryTimingLabel.setForeground(NAVY);
+    summaryTimingLabel.setFont(summaryTimingLabel.getFont().deriveFont(AppPreferences.getScaled(12f)));
+    timingRow.add(sectionTitle);
+    timingRow.add(summaryBadge);
+    timingRow.add(summaryTimingLabel);
+
+    summaryResourceLabel.setForeground(MUTED);
+    summaryResourceLabel.setFont(summaryResourceLabel.getFont().deriveFont(AppPreferences.getScaled(12f)));
+    summaryResourceLabel.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+    summaryResourceLabel.setAlignmentX(LEFT_ALIGNMENT);
+
+    summaryPanel.add(timingRow);
+    summaryPanel.add(summaryResourceLabel);
+    summaryPanel.setVisible(false);
+  }
+
+  private void clearBuildSummary() {
+    summaryPanel.setVisible(false);
+  }
+
+  private void showBuildSummary(java.nio.file.Path timingJson) {
+    if (timingJson == null || !java.nio.file.Files.isRegularFile(timingJson)) return;
+    try {
+      FpgaBuildSummary summary = FpgaBuildSummary.parse(timingJson);
+      if (summary.isCombinationalOnly()) {
+        summaryBadge.setText("纯组合逻辑");
+        summaryBadge.setBackground(new Color(226, 232, 240));
+        summaryBadge.setForeground(NAVY);
+      } else if (summary.allClocksPassed()) {
+        summaryBadge.setText("时序通过");
+        summaryBadge.setBackground(new Color(220, 252, 231));
+        summaryBadge.setForeground(new Color(22, 101, 52));
+      } else {
+        summaryBadge.setText("时序不满足");
+        summaryBadge.setBackground(new Color(254, 226, 226));
+        summaryBadge.setForeground(new Color(153, 27, 27));
+      }
+      summaryTimingLabel.setText(summary.formatTimingHeadline());
+      summaryResourceLabel.setText(summary.formatResourceSummary());
+      summaryPanel.setVisible(true);
+      for (String line : summary.toLogLines()) {
+        appendLog(line);
+      }
+    } catch (Exception ex) {
+      appendLog("解析时序摘要失败: " + rootMessage(ex));
+    }
+  }
+
+  private void openVirtualBoard() {
+    if (busy || !mappingComplete || lastPorts == null || lastMappings == null || sourceProject == null) {
+      return;
+    }
+    Circuit circuit = sourceProject.getCurrentCircuit();
+    if (circuit == null) return;
+    try {
+      closeVirtualBoard();
+      VirtualBoardModel model = new VirtualBoardModel(
+          circuit, sourceProject.getCircuitState(), sourceProject.getSimulator(),
+          lastPorts, lastMappings, selectedPlatform());
+      virtualBoardFrame = new VirtualBoardFrame(this, sourceProject, model);
+      virtualBoardFrame.setVisible(true);
+      virtualBoardFrame.toFront();
+    } catch (Exception ex) {
+      appendLog("打开虚拟实验箱失败: " + rootMessage(ex));
+    }
+  }
+
+  private void closeVirtualBoard() {
+    if (virtualBoardFrame != null) {
+      virtualBoardFrame.dispose();
+      virtualBoardFrame = null;
+    }
   }
 
   @Override public void dispose() {

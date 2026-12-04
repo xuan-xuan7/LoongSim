@@ -272,9 +272,21 @@ public class Project {
 
   public ChronoFrame getChronoFrame(boolean create) {
     if (logFrame == null) logFrame = new LogFrame(this);
-    if (chronoFrame != null) chronoFrame.dispose();
-    if (create) chronoFrame = new ChronoFrame(this, logFrame);
+    if (create) {
+      logFrame.ensureDefaultSignalsSelected();
+      if (chronoFrame != null) chronoFrame.dispose();
+      chronoFrame = new ChronoFrame(this, logFrame);
+    }
     return chronoFrame;
+  }
+
+  public ChronoFrame openChronoFrame() {
+    ChronoFrame cf = getChronoFrame(true);
+    if (cf != null) {
+      cf.setVisible(true);
+      cf.toFront();
+    }
+    return cf;
   }
 
   public List<CircuitState> getRootCircuitStates() {

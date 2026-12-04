@@ -134,6 +134,15 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
         simulator.tick(1);
       } else if ("tfull".equals(e.getActionCommand())) {
         simulator.tick(2);
+      } else if ("selectSignals".equals(e.getActionCommand())) {
+        if (logFrame != null) {
+          logFrame.setVisible(true);
+          logFrame.toFront();
+        }
+      } else if ("refreshSignals".equals(e.getActionCommand())) {
+        if (project != null) {
+          project.openChronoFrame();
+        }
       }
     }
 
@@ -245,11 +254,11 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
 
     // menu bar
     winMenuBar = new JMenuBar();
-    JMenu windowMenu = new JMenu("Window");
+    JMenu windowMenu = new JMenu("窗口");
     windowMenu.setMnemonic('W');
-    ontopItem = new JCheckBoxMenuItem("Set on top", true);
+    ontopItem = new JCheckBoxMenuItem("窗口置顶", true);
     ontopItem.addActionListener(this);
-    close = new JMenuItem("Close");
+    close = new JMenuItem("关闭");
     close.addActionListener(this);
     windowMenu.add(ontopItem);
     windowMenu.addSeparator();
@@ -260,7 +269,7 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     // setAlwaysOnTop(true);
 
     // top bar
-    Dimension buttonSize = new Dimension(150, 25);
+    Dimension buttonSize = new Dimension(130, 25);
     topBar = new JPanel();
     topBar.setLayout(new FlowLayout(FlowLayout.LEFT));
 
@@ -278,7 +287,7 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     exportDataInFile.setPreferredSize(buttonSize);
     exportDataInFile.setFocusable(false);
 
-    exportDataToImage = new JButton(S.get("Export as image"));
+    exportDataToImage = new JButton(S.get("ButtonExportAsImage"));
     exportDataToImage.setActionCommand("exportImg");
     exportDataToImage.addActionListener(myListener);
     exportDataToImage.setPreferredSize(buttonSize);
@@ -296,13 +305,13 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     }
     playButton.setActionCommand("play");
     playButton.addActionListener(myListener);
-    playButton.setToolTipText("Start/Stop simulation");
+    playButton.setToolTipText("开始/暂停仿真");
     playButton.setFocusable(false);
     bar.add(playButton);
     JButton stepButton = new JButton(new SimulationIcon(SimulationIcon.SIM_STEP));
     stepButton.setActionCommand("step");
     stepButton.addActionListener(myListener);
-    stepButton.setToolTipText("Simulate one step");
+    stepButton.setToolTipText("单步仿真");
     stepButton.setFocusable(false);
     bar.add(stepButton);
     JButton tplayButton = new JButton(SIMENABLEICON);
@@ -313,21 +322,34 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
     }
     tplayButton.setActionCommand("tplay");
     tplayButton.addActionListener(myListener);
-    tplayButton.setToolTipText("Start/Stop 'sysclk' tick");
+    tplayButton.setToolTipText("开启/停止连续时钟");
     tplayButton.setFocusable(false);
     bar.add(tplayButton);
-	JButton thalfButton = new JButton(new SimulationIcon(SimulationIcon.SIM_HALF_TICK));
-	thalfButton.setActionCommand("thalf");
-	thalfButton.addActionListener(myListener);
-	thalfButton.setToolTipText("Tick half clock cycle");
-	thalfButton.setFocusable(false);
-	bar.add(thalfButton);
-	JButton tfullButton = new JButton(new SimulationIcon(SimulationIcon.SIM_FULL_TICK));
-	tfullButton.setActionCommand("tfull");
-	tfullButton.addActionListener(myListener);
-	tfullButton.setToolTipText("Tick full clock cycle");
-	tfullButton.setFocusable(false);
-	bar.add(tfullButton);
+    JButton thalfButton = new JButton(new SimulationIcon(SimulationIcon.SIM_HALF_TICK));
+    thalfButton.setActionCommand("thalf");
+    thalfButton.addActionListener(myListener);
+    thalfButton.setToolTipText("半周期时钟");
+    thalfButton.setFocusable(false);
+    bar.add(thalfButton);
+    JButton tfullButton = new JButton(new SimulationIcon(SimulationIcon.SIM_FULL_TICK));
+    tfullButton.setActionCommand("tfull");
+    tfullButton.addActionListener(myListener);
+    tfullButton.setToolTipText("全周期时钟");
+    tfullButton.setFocusable(false);
+    bar.add(tfullButton);
+    bar.addSeparator();
+    JButton selectSignalsBtn = new JButton("选择信号…");
+    selectSignalsBtn.setActionCommand("selectSignals");
+    selectSignalsBtn.addActionListener(myListener);
+    selectSignalsBtn.setToolTipText("在日志窗口中添加或调整要观察的波形信号");
+    selectSignalsBtn.setFocusable(false);
+    bar.add(selectSignalsBtn);
+    JButton refreshSignalsBtn = new JButton("刷新信号");
+    refreshSignalsBtn.setActionCommand("refreshSignals");
+    refreshSignalsBtn.addActionListener(myListener);
+    refreshSignalsBtn.setToolTipText("按当前已选信号重新加载实时波形");
+    refreshSignalsBtn.setFocusable(false);
+    bar.add(refreshSignalsBtn);
 
     mainPanel.add(BorderLayout.NORTH, bar);
 
@@ -544,7 +566,17 @@ public class ChronoFrame extends LFrame implements KeyListener, ActionListener, 
 
   @Override
   public void windowClosing(WindowEvent we) {
-    logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    if (logFrame != null && chronoModelEventHandler != null) {
+      logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    }
+  }
+
+  @Override
+  public void dispose() {
+    if (logFrame != null && chronoModelEventHandler != null) {
+      logFrame.getModel().removeModelListener(chronoModelEventHandler);
+    }
+    super.dispose();
   }
 
   @Override

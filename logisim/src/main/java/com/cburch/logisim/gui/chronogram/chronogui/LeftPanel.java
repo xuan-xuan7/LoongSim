@@ -74,12 +74,15 @@ public class LeftPanel extends ChronoPanelTemplate {
     this.setLayout(new BorderLayout());
     this.setBackground(Color.white);
 
-    if (mChronoFrame.getChronoData().size() <= 1) return;
+    int rowCount = mChronoFrame.getChronoData().containsKey("sysclk")
+        ? mChronoFrame.getChronoData().size() - 1
+        : mChronoFrame.getChronoData().size();
+    if (rowCount <= 0) return;
 
     String[] names = {"", S.get("SignalNameName"), S.get("SignalNameValue")};
-    tableData = new Object[mChronoFrame.getChronoData().size() - 1][3];
+    tableData = new Object[rowCount][3];
     signalDataPositionInTable = new HashMap<SignalData, Integer>();
-    reverseSignalDataPositionInTable = new SignalData[mChronoFrame.getChronoData().size() - 1];
+    reverseSignalDataPositionInTable = new SignalData[rowCount];
 
     // add the signal name rows
     int pos = 0;

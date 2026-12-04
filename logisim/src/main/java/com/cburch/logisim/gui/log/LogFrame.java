@@ -34,13 +34,17 @@ import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.Simulator;
 import com.cburch.logisim.circuit.SimulatorEvent;
 import com.cburch.logisim.circuit.SimulatorListener;
+import com.cburch.logisim.comp.Component;
 import com.cburch.logisim.file.LibraryEvent;
 import com.cburch.logisim.file.LibraryListener;
 import com.cburch.logisim.gui.chronogram.chronodata.TimelineParam;
 import com.cburch.logisim.gui.generic.LFrame;
+import com.cburch.logisim.instance.Instance;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.proj.ProjectEvent;
 import com.cburch.logisim.proj.ProjectListener;
+import com.cburch.logisim.std.wiring.Clock;
+import com.cburch.logisim.std.wiring.Pin;
 import com.cburch.logisim.util.LocaleListener;
 import com.cburch.logisim.util.LocaleManager;
 import com.cburch.logisim.util.StringUtil;
@@ -192,6 +196,40 @@ public class LogFrame extends LFrame implements KeyListener{
   public TimelineParam getTimelineParam() {
     SelectionPanel p = (SelectionPanel) panels[0];
     return p.getTimelineParam();
+  }
+
+  /** Automatically pre-select Clock and top-level Pin signals when none are chosen yet. */
+  public boolean ensureDefaultSignalsSelected() {
+    if (curModel == null) return false;
+    Selection sel = curModel.getSelection();
+    if (sel.size() == 0) {
+      java.util.List<Component> clocks = new java.util.ArrayList<>();
+      java.util.List<Component> inputs = new java.util.ArrayList<>();
+      java.util.List<Component> outputs = new java.util.ArrayList<>();
+      for (Component comp : curModel.getCircuitState().getCircuit().getNonWires()) {
+        if (comp.getFactory() instanceof Clock) {
+          clocks.add(comp);
+        } else if (comp.getFactory() instanceof Pin) {
+          Instance inst = Instance.getInstanceFor(comp);
+          if (inst != null && ((Pin) comp.getFactory()).isInputPin(inst)) inputs.add(comp);
+          else outputs.add(comp);
+        }
+      }
+      int maxSignals = 16;
+      for (Component c : clocks) {
+        if (sel.size() >= maxSignals) break;
+        sel.add(new SelectionItem(curModel, new Component[0], c, null));
+      }
+      for (Component c : inputs) {
+        if (sel.size() >= maxSignals) break;
+        sel.add(new SelectionItem(curModel, new Component[0], c, null));
+      }
+      for (Component c : outputs) {
+        if (sel.size() >= maxSignals) break;
+        sel.add(new SelectionItem(curModel, new Component[0], c, null));
+      }
+    }
+    return sel.size() > 0;
   }
 
   private void setSimulator(Simulator value, CircuitState state) {

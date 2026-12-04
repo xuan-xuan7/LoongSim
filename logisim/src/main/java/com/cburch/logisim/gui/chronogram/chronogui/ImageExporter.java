@@ -267,8 +267,11 @@ public class ImageExporter extends javax.swing.JFrame implements ActionListener 
     leftPanel.setLayout(new BorderLayout());
     leftPanel.setBackground(Color.white);
 
+    int rowCount = chronoData.containsKey("sysclk")
+        ? chronoData.size() - 1
+        : chronoData.size();
     String[] names = {S.get("SignalNameName")};
-    tableData = new Object[chronoData.size() - 1][1];
+    tableData = new Object[Math.max(0, rowCount)][1];
     int pos = 0;
     for (String signalName : chronoData.getSignalOrder()) {
       if (!signalName.equals("sysclk")) {

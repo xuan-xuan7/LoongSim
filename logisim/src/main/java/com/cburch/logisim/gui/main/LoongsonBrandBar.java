@@ -77,7 +77,22 @@ final class LoongsonBrandBar extends JPanel {
     version.setBackground(RED_SOFT);
     version.setBorder(BorderFactory.createEmptyBorder(5, 9, 5, 9));
     actions.add(version);
-    actions.add(Box.createHorizontalStrut(AppPreferences.getScaled(18)));
+    actions.add(Box.createHorizontalStrut(AppPreferences.getScaled(12)));
+    JButton chronoButton = new JButton("时序波形");
+    chronoButton.setForeground(INK);
+    chronoButton.setBackground(Color.WHITE);
+    chronoButton.setFocusable(false);
+    chronoButton.setToolTipText("打开实时时序波形图");
+    chronoButton.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(BORDER),
+        BorderFactory.createEmptyBorder(5, 11, 5, 11)));
+    chronoButton.addActionListener(event -> {
+      if (owner != null && owner.getProject() != null) {
+        owner.getProject().openChronoFrame();
+      }
+    });
+    actions.add(chronoButton);
+    actions.add(Box.createHorizontalStrut(AppPreferences.getScaled(10)));
     JButton fpgaButton = new JButton("FPGA 实现");
     fpgaButton.setForeground(Color.WHITE);
     fpgaButton.setBackground(RED);

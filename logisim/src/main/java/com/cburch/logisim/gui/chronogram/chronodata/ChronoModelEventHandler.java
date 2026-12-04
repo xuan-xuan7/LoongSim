@@ -37,8 +37,10 @@ import com.cburch.logisim.gui.log.ModelEvent;
 import com.cburch.logisim.gui.log.ModelListener;
 import com.cburch.logisim.gui.log.Selection;
 import com.cburch.logisim.proj.Project;
+import com.cburch.logisim.std.wiring.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
+import javax.swing.SwingUtilities;
 
 public class ChronoModelEventHandler implements ModelListener {
 
@@ -79,28 +81,45 @@ public class ChronoModelEventHandler implements ModelListener {
       chronoData.appendValueToSignal(name, value);
       chronoData.appendValueToSignal(name, value);
 
-      // save sysclk position in signalNamesKeepOrder
-      if (name.equals("sysclk")) sysclkPos = i;
+      // save sysclk position in signalNamesKeepOrder (prefer explicit "sysclk", else first Clock)
+      if (name.equals("sysclk")) {
+        sysclkPos = i;
+      } else if (sysclkPos == -1 && sel.get(i).getComponent().getFactory() instanceof Clock) {
+        sysclkPos = i;
+      }
     }
-    if (sysclkPos == -1) throw new NoSysclkException("No sysclk signal found");
+    if (sysclkPos >= 0) {
+      lastSysclk = sel.get(sysclkPos).fetchValue(model.getCircuitState()).toString();
+    }
     // store signal order
     chronoData.setSignalOrder(new ArrayList<String>(Arrays.asList(signalNamesKeepOrder)));
   }
 
+  public int getSysclkPos() {
+    return sysclkPos;
+  }
+
   @Override
   public void entryAdded(ModelEvent event, Value[] values) {
-    if (chronoFrame.isRealTimeMode() && (sysclkPos >= 0)) {
+    if (chronoFrame.isRealTimeMode() && values != null && values.length == signalNamesKeepOrder.length) {
       try {
-        // update gui only on sysclk change
-        if (!values[sysclkPos].toString().equals(lastSysclk)) {
-          lastSysclk = values[sysclkPos].toString();
+        boolean shouldSample = sysclkPos < 0
+            || !values[sysclkPos].toString().equals(lastSysclk);
+        if (shouldSample) {
+          if (sysclkPos >= 0) {
+            lastSysclk = values[sysclkPos].toString();
+          }
           int pos = 0;
 
           for (Value v : values) {
             chronoData.appendValueToSignal(signalNamesKeepOrder[pos++], v.toString());
           }
           chronoFrame.getChronoData().updateRealTimeExpandedBus();
-          chronoFrame.repaintAll(false);
+          if (SwingUtilities.isEventDispatchThread()) {
+            chronoFrame.repaintAll(false);
+          } else {
+            SwingUtilities.invokeLater(() -> chronoFrame.repaintAll(false));
+          }
         }
       } catch (Exception ex) {
         ex.printStackTrace();

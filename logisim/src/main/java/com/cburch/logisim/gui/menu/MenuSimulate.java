@@ -160,6 +160,8 @@ public class MenuSimulate extends Menu {
       } else if (src == log) {
         LogFrame frame = menubar.getProject().getLogFrame();
         frame.setVisible(true);
+      } else if (src == chrono) {
+        menubar.getProject().openChronoFrame();
       } else if (src == assemblyWindow) {
         if (assWin == null || assWin.isVisible() == false) {
           assWin = new AssemblyWindow(proj);
@@ -290,6 +292,7 @@ public class MenuSimulate extends Menu {
   private JMenu upStateMenu = new JMenu();
   private ArrayList<CircuitStateMenuItem> upStateItems = new ArrayList<CircuitStateMenuItem>();
   private JMenuItem log = new JMenuItem();
+  private JMenuItem chrono = new JMenuItem();
   private JMenuItem test = new JMenuItem();
   private JMenuItem assemblyWindow = new JMenuItem();
 
@@ -343,6 +346,7 @@ public class MenuSimulate extends Menu {
     add(tickFreq);
     addSeparator();
     add(log);
+    add(chrono);
     add(test);
     addSeparator();
     add(assemblyWindow);
@@ -375,6 +379,7 @@ public class MenuSimulate extends Menu {
     // tickFull.addActionListener(myListener);
     // ticksEnabled.addActionListener(myListener);
     log.addActionListener(myListener);
+    chrono.addActionListener(myListener);
     test.addActionListener(myListener);
     assemblyWindow.addActionListener(myListener);
 
@@ -425,6 +430,7 @@ public class MenuSimulate extends Menu {
     downStateMenu.setText(S.get("simulateDownStateMenu"));
     upStateMenu.setText(S.get("simulateUpStateMenu"));
     log.setText(S.get("simulateLogItem"));
+    chrono.setText(S.get("simulateChronoItem"));
     test.setText(S.get("simulateTestItem"));
     assemblyWindow.setText("Assembly viewer");
   }

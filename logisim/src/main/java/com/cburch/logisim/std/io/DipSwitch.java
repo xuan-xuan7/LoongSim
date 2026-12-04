@@ -119,6 +119,28 @@ public class DipSwitch extends InstanceFactory {
       int mask = 1 << bitindex;
       Value ^= mask;
     }
+
+    public void setBit(int bitindex, boolean high) {
+      if (bitindex < 0 || bitindex >= size) return;
+      int mask = 1 << bitindex;
+      if (high) Value |= mask;
+      else Value &= ~mask;
+    }
+  }
+
+  public static boolean getBit(InstanceState state, int bitindex) {
+    State val = (State) state.getData();
+    return val != null && val.BitSet(bitindex);
+  }
+
+  public static void setBit(InstanceState state, int bitindex, boolean high) {
+    State val = (State) state.getData();
+    if (val == null) {
+      val = new State(0, state.getAttributeValue(ATTR_SIZE).getWidth());
+      state.setData(val);
+    }
+    val.setBit(bitindex, high);
+    state.getInstance().fireInvalidated();
   }
 
   public static final ArrayList<String> GetLabels(int size) {
