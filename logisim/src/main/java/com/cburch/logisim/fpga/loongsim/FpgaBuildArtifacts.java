@@ -34,6 +34,7 @@ final class FpgaBuildArtifacts {
     clearImplementation(directory);
     Files.deleteIfExists(directory.resolve("synthesis.properties"));
     Files.deleteIfExists(directory.resolve("yosys-netlist.json"));
+    Files.deleteIfExists(directory.resolve("yosys-stats.json"));
   }
 
   static void recordSynthesis(Path directory) throws IOException {

@@ -273,6 +273,7 @@ public final class LoongSimFpgaFlow {
           .replace('\\', '/'))).append(";\n");
     }
     script.append("hierarchy -check -top ").append(topModule).append(";\n");
+    script.append("proc; tee -q -o yosys-stats.json stat -json;\n");
     script.append("synth_xilinx -flatten -top ").append(topModule).append(";\n");
     script.append("check -assert;\nwrite_json yosys-netlist.json;\n");
     Files.writeString(projectDirectory.resolve("synthesis.ys"), script, StandardCharsets.UTF_8);
@@ -1144,7 +1145,7 @@ public final class LoongSimFpgaFlow {
       if (Files.exists(generatedPath)) deleteTree(generatedPath);
     }
     String[] generatedFiles = {"board-template.xdc", "constraints.xdc", "mapping.json", "port-labels.json",
-        "README.txt", "yosys-netlist.json", "top-module.txt", "sources.list",
+        "README.txt", "yosys-netlist.json", "yosys-stats.json", "top-module.txt", "sources.list",
         "loongsim-project.json"};
     for (String generated : generatedFiles) {
       Files.deleteIfExists(directory.resolve(generated));
