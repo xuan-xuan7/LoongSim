@@ -40,10 +40,12 @@ import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.std.wiring.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.SwingUtilities;
 
 public class ChronoModelEventHandler implements ModelListener {
 
+  private static final long REPAINT_INTERVAL_NANOS = 33_000_000L; // ~30 FPS
   private ChronoFrame chronoFrame;
   private ChronoData chronoData;
   // contains the signals order, as they are stored in the ModelListener
@@ -51,6 +53,8 @@ public class ChronoModelEventHandler implements ModelListener {
 
   private String lastSysclk = "0";
   private int sysclkPos = -1;
+  private final AtomicBoolean repaintPending = new AtomicBoolean(false);
+  private volatile long lastRepaintNanos = 0L;
 
   public ChronoModelEventHandler(ChronoFrame chronoFrame, Model model, Project prj)
       throws NoSysclkException {
@@ -115,15 +119,29 @@ public class ChronoModelEventHandler implements ModelListener {
             chronoData.appendValueToSignal(signalNamesKeepOrder[pos++], v.toString());
           }
           chronoFrame.getChronoData().updateRealTimeExpandedBus();
-          if (SwingUtilities.isEventDispatchThread()) {
-            chronoFrame.repaintAll(false);
-          } else {
-            SwingUtilities.invokeLater(() -> chronoFrame.repaintAll(false));
-          }
+          scheduleRepaint();
         }
       } catch (Exception ex) {
         ex.printStackTrace();
       }
+    }
+  }
+
+  private void scheduleRepaint() {
+    long now = System.nanoTime();
+    if (now - lastRepaintNanos < REPAINT_INTERVAL_NANOS) {
+      return;
+    }
+    if (repaintPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              lastRepaintNanos = System.nanoTime();
+              chronoFrame.repaintAll(false);
+            } finally {
+              repaintPending.set(false);
+            }
+          });
     }
   }
 

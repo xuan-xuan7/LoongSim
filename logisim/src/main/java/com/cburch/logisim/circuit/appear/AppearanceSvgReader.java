@@ -49,6 +49,15 @@ import org.w3c.dom.Element;
 public class AppearanceSvgReader {
   public static AbstractCanvasObject createShape(
       Element elt, Map<Location, Instance> pins, Circuit circuit) {
+    try {
+      return createShapeUnchecked(elt, pins, circuit);
+    } catch (RuntimeException e) {
+      return null;
+    }
+  }
+
+  private static AbstractCanvasObject createShapeUnchecked(
+      Element elt, Map<Location, Instance> pins, Circuit circuit) {
     String name = elt.getTagName();
     if (name.equals("circ-anchor") || name.equals("circ-origin")) {
       Location loc = getLocation(elt);

@@ -410,7 +410,17 @@ public class Loader implements LibraryLoader {
     return true;
   }
 
-  private void setMainFile(File value) {
+  public boolean saveAutosave(LogisimFile file, File mainFile, File dest) {
+    try (FileOutputStream fwrite = new FileOutputStream(dest)) {
+      file.write(fwrite, this, mainFile);
+      return true;
+    } catch (IOException e) {
+      if (dest.exists() && dest.length() == 0) dest.delete();
+      return false;
+    }
+  }
+
+  public void setMainFile(File value) {
     mainFile = value;
   }
 

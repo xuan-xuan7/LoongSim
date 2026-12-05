@@ -827,6 +827,20 @@ public class Circuit {
     return wires.points.hasConflict(comp);
   }
 
+  public boolean hasDuplicateAtLocation(Component comp) {
+    if (comp == null) return false;
+    Location loc = comp.getLocation();
+    ComponentFactory factory = comp.getFactory();
+    for (Component existing : getNonWires()) {
+      if (existing != comp
+          && existing.getLocation().equals(loc)
+          && existing.getFactory().equals(factory)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public boolean isConnected(Location loc, Component ignore) {
     for (Component o : wires.points.getComponents(loc)) {
       if (o != ignore) return true;

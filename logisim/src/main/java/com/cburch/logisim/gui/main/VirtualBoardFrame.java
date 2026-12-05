@@ -24,12 +24,14 @@ import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -78,7 +80,9 @@ final class VirtualBoardFrame extends JFrame {
       new FreqChoice("4 Hz", 4.0),
       new FreqChoice("16 Hz", 16.0),
       new FreqChoice("64 Hz", 64.0),
-      new FreqChoice("1 kHz", 1000.0)
+      new FreqChoice("256 Hz", 256.0),
+      new FreqChoice("1 kHz", 1024.0),
+      new FreqChoice("4 kHz", 4096.0)
   };
 
   private final Project project;
@@ -88,10 +92,35 @@ final class VirtualBoardFrame extends JFrame {
   private final BoardCanvas canvas;
   private final JToggleButton clockToggle = new JToggleButton("运行时钟");
   private final JComboBox<FreqChoice> freqCombo = new JComboBox<>(FREQ_CHOICES);
+  private static final long REPAINT_INTERVAL_NANOS = 33_000_000L; // ~30 FPS
+  private final AtomicBoolean repaintPending = new AtomicBoolean(false);
+  private final AtomicBoolean virtualBoardModeActive = new AtomicBoolean(false);
+  private volatile long lastRepaintNanos = 0L;
+  private boolean syncingControls = false;
+
+  private void scheduleBoardRepaint() {
+    if (!isShowing()) return;
+    long now = System.nanoTime();
+    if (now - lastRepaintNanos < REPAINT_INTERVAL_NANOS) {
+      return;
+    }
+    if (repaintPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              lastRepaintNanos = System.nanoTime();
+              canvas.repaint();
+            } finally {
+              repaintPending.set(false);
+            }
+          });
+    }
+  }
+
   private final SimulatorListener simListener = new SimulatorListener() {
     @Override
     public void propagationCompleted(SimulatorEvent e) {
-      SwingUtilities.invokeLater(canvas::repaint);
+      scheduleBoardRepaint();
     }
 
     @Override
@@ -104,7 +133,7 @@ final class VirtualBoardFrame extends JFrame {
 
     @Override
     public void tickCompleted(SimulatorEvent e) {
-      SwingUtilities.invokeLater(canvas::repaint);
+      scheduleBoardRepaint();
     }
   };
 
@@ -130,10 +159,16 @@ final class VirtualBoardFrame extends JFrame {
 
     if (simulator != null) {
       simulator.addSimulatorListener(simListener);
+      model.resetInputs();
+      simulator.setIsTicking(false);
       if (!simulator.isRunning()) {
         simulator.setIsRunning(true);
       }
+      simulator.requestReset();
       simulator.requestPropagate();
+    }
+    if (virtualBoardModeActive.compareAndSet(false, true)) {
+      Canvas.enterVirtualBoardMode();
     }
     syncClockControls();
   }
@@ -172,6 +207,7 @@ final class VirtualBoardFrame extends JFrame {
     });
     freqCombo.setFocusable(false);
     freqCombo.addActionListener(e -> {
+      if (syncingControls) return;
       FreqChoice choice = (FreqChoice) freqCombo.getSelectedItem();
       if (simulator != null && choice != null) {
         simulator.setTickFrequency(choice.hz);
@@ -203,15 +239,24 @@ final class VirtualBoardFrame extends JFrame {
 
   private void syncClockControls() {
     if (simulator == null) return;
-    boolean ticking = simulator.isTicking();
-    clockToggle.setSelected(ticking);
-    clockToggle.setText(ticking ? "暂停时钟" : "运行时钟");
-    double hz = simulator.getTickFrequency();
-    for (int i = 0; i < FREQ_CHOICES.length; i++) {
-      if (Math.abs(FREQ_CHOICES[i].hz - hz) < 0.01) {
-        freqCombo.setSelectedIndex(i);
-        break;
+    syncingControls = true;
+    try {
+      boolean ticking = simulator.isTicking();
+      clockToggle.setSelected(ticking);
+      clockToggle.setText(ticking ? "暂停时钟" : "运行时钟");
+      double hz = simulator.getTickFrequency();
+      int bestIndex = 0;
+      double bestDiff = Double.MAX_VALUE;
+      for (int i = 0; i < FREQ_CHOICES.length; i++) {
+        double diff = Math.abs(FREQ_CHOICES[i].hz - hz);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIndex = i;
+        }
       }
+      freqCombo.setSelectedIndex(bestIndex);
+    } finally {
+      syncingControls = false;
     }
   }
 
@@ -219,6 +264,12 @@ final class VirtualBoardFrame extends JFrame {
   public void dispose() {
     if (simulator != null) {
       simulator.removeSimulatorListener(simListener);
+    }
+    if (virtualBoardModeActive.compareAndSet(true, false)) {
+      Canvas.exitVirtualBoardMode();
+      if (project != null && project.getFrame() != null) {
+        project.getFrame().getCanvas().repaint();
+      }
     }
     super.dispose();
   }
@@ -246,6 +297,9 @@ final class VirtualBoardFrame extends JFrame {
     private int imgOriginX;
     private int imgOriginY;
     private double imgScale = 1.0;
+    private BufferedImage cachedBoardImage;
+    private int cachedImgW;
+    private int cachedImgH;
 
     BoardCanvas() {
       this.image = loadBoardImage();
@@ -393,7 +447,19 @@ final class VirtualBoardFrame extends JFrame {
         imgOriginY = (getHeight() - imgH) / 2;
 
         if (image != null) {
-          g.drawImage(image, imgOriginX, imgOriginY, imgW, imgH, this);
+          if (cachedBoardImage == null || cachedImgW != imgW || cachedImgH != imgH) {
+            BufferedImage scaled = new BufferedImage(imgW, imgH, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D sg = scaled.createGraphics();
+            sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            sg.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            sg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            sg.drawImage(image, 0, 0, imgW, imgH, this);
+            sg.dispose();
+            cachedBoardImage = scaled;
+            cachedImgW = imgW;
+            cachedImgH = imgH;
+          }
+          g.drawImage(cachedBoardImage, imgOriginX, imgOriginY, null);
         } else {
           g.setColor(Color.WHITE);
           g.fillRoundRect(imgOriginX, imgOriginY, imgW, imgH, 12, 12);

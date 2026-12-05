@@ -32,12 +32,12 @@ import com.cburch.logisim.util.UniquelyNamedThread;
 import java.awt.Rectangle;
 
 class CanvasPaintThread extends UniquelyNamedThread {
-  private static final int REPAINT_TIMESPAN = 50; // 50 ms between repaints
+  private static final long REPAINT_TIMESPAN_NANOS = 33_000_000L; // ~30 FPS
 
   private Canvas canvas;
   private Object lock;
   private boolean repaintRequested;
-  private long nextRepaint;
+  private long nextRepaintNanos;
   private boolean alive;
   private Rectangle repaintRectangle;
 
@@ -47,7 +47,7 @@ class CanvasPaintThread extends UniquelyNamedThread {
     lock = new Object();
     repaintRequested = false;
     alive = true;
-    nextRepaint = System.currentTimeMillis();
+    nextRepaintNanos = System.nanoTime();
   }
 
   public void requentRepaint(Rectangle rect) {
@@ -84,24 +84,26 @@ class CanvasPaintThread extends UniquelyNamedThread {
   @Override
   public void run() {
     while (alive) {
-      long now = System.currentTimeMillis();
+      long now = System.nanoTime();
       synchronized (lock) {
-        long wait = nextRepaint - now;
-        while (alive && !(repaintRequested && wait <= 0)) {
+        long waitNanos = nextRepaintNanos - now;
+        while (alive && !(repaintRequested && waitNanos <= 0)) {
           try {
-            if (wait > 0) {
-              lock.wait(wait);
+            if (waitNanos > 0) {
+              long waitMillis = waitNanos / 1_000_000L;
+              int remNanos = (int) (waitNanos % 1_000_000L);
+              lock.wait(waitMillis, remNanos);
             } else {
               lock.wait();
             }
           } catch (InterruptedException e) {
           }
-          now = System.currentTimeMillis();
-          wait = nextRepaint - now;
+          now = System.nanoTime();
+          waitNanos = nextRepaintNanos - now;
         }
         if (!alive) break;
         repaintRequested = false;
-        nextRepaint = now + REPAINT_TIMESPAN;
+        nextRepaintNanos = now + REPAINT_TIMESPAN_NANOS;
       }
       canvas.repaint();
     }

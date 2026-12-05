@@ -34,11 +34,13 @@ import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.SubcircuitFactory;
 import com.cburch.logisim.comp.Component;
 import com.cburch.logisim.instance.StdAttr;
+import com.cburch.logisim.std.wiring.Tunnel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.JTree;
@@ -108,10 +110,17 @@ class ComponentSelector extends JTree {
     private boolean computeChildren() {
       ArrayList<TreeNode> newChildren = new ArrayList<TreeNode>();
       ArrayList<Component> subcircs = new ArrayList<Component>();
+      HashSet<String> seenTunnelLabels = new HashSet<>();
       for (Component comp : circuitState.getCircuit().getNonWires()) {
         if (comp.getFactory() instanceof SubcircuitFactory) {
           subcircs.add(comp);
         } else {
+          if (comp.getFactory() instanceof Tunnel) {
+            String label = comp.getAttributeSet().getValue(StdAttr.LABEL);
+            if (label != null && !label.isEmpty() && !seenTunnelLabels.add(label)) {
+              continue;
+            }
+          }
           Object o = comp.getFeature(Loggable.class);
           if (o != null) {
             ComponentNode toAdd = null;

@@ -36,8 +36,10 @@ import com.cburch.logisim.data.AttributeSet;
 import com.cburch.logisim.data.Bounds;
 import com.cburch.logisim.data.Direction;
 import com.cburch.logisim.data.Location;
+import com.cburch.logisim.data.Value;
 import com.cburch.logisim.instance.Instance;
 import com.cburch.logisim.instance.InstanceFactory;
+import com.cburch.logisim.instance.InstanceLogger;
 import com.cburch.logisim.instance.InstancePainter;
 import com.cburch.logisim.instance.InstanceState;
 import com.cburch.logisim.instance.Port;
@@ -51,6 +53,21 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 
 public class Tunnel extends InstanceFactory {
+  public static class TunnelLogger extends InstanceLogger {
+    public TunnelLogger() {}
+
+    @Override
+    public String getLogName(InstanceState state, Object option) {
+      String ret = state.getAttributeValue(StdAttr.LABEL);
+      return ret != null && !ret.equals("") ? ret : null;
+    }
+
+    @Override
+    public Value getLogValue(InstanceState state, Object option) {
+      return state.getPortValue(0);
+    }
+  }
+
   public static final Tunnel FACTORY = new Tunnel();
 
   static final int MARGIN = 3;
@@ -62,6 +79,7 @@ public class Tunnel extends InstanceFactory {
     setIconName("tunnel.gif");
     setFacingAttribute(StdAttr.FACING);
     setKeyConfigurator(new BitWidthConfigurator(StdAttr.WIDTH));
+    setInstanceLogger(TunnelLogger.class);
   }
 
   private Bounds computeBounds(

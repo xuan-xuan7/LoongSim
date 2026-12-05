@@ -47,13 +47,16 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.event.HierarchyEvent;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.HashMap;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 
 /** @author YSY */
 public class RegTabContent extends JScrollPane implements LocaleListener, SimulatorListener {
@@ -82,9 +85,12 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
   }
 
   private static final long serialVersionUID = 1L;
+  private static final long MIN_REFRESH_INTERVAL_NANOS = 100_000_000L; // ~10 FPS
   private JPanel panel = new JPanel(new GridBagLayout());
   private GridBagConstraints c = new GridBagConstraints();
   private Project proj;
+  private final AtomicBoolean refreshPending = new AtomicBoolean(false);
+  private volatile long lastRefreshNanos = 0L;
 
   private static HashMap<String, Component> registers = new HashMap<String, Component>();
 
@@ -94,8 +100,33 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
     proj = frame.getProject();
     getVerticalScrollBar().setUnitIncrement(16);
     proj.getSimulator().addSimulatorListener(this);
+    addHierarchyListener(
+        e -> {
+          if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+            scheduleRefresh(true);
+          }
+        });
 
     fillArray();
+  }
+
+  private void scheduleRefresh(boolean force) {
+    if (!force && !isShowing()) return;
+    long now = System.nanoTime();
+    if (!force && now - lastRefreshNanos < MIN_REFRESH_INTERVAL_NANOS) {
+      return;
+    }
+    if (refreshPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              lastRefreshNanos = System.nanoTime();
+              fillArray();
+            } finally {
+              refreshPending.set(false);
+            }
+          });
+    }
   }
 
   /**
@@ -238,8 +269,7 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
 
   @Override
   public void propagationCompleted(SimulatorEvent e) {
-    // throw new UnsupportedOperationException("Not supported yet.");
-    fillArray();
+    scheduleRefresh(false);
   }
 
   @Override

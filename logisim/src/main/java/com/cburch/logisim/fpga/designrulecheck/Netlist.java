@@ -1094,7 +1094,7 @@ public class Netlist implements CircuitListener {
         EndData ThisEnd = ends.get(i);
         /* Find the connected net */
         int ConnectedNet = -1;
-        for (int j = 0; j < MyNets.size() && ConnectedNet < 1; j++) {
+        for (int j = 0; j < MyNets.size() && ConnectedNet < 0; j++) {
           if (MyNets.get(j).contains(ThisEnd.getLocation())) {
             ConnectedNet = j;
           }
@@ -1371,7 +1371,9 @@ public class Netlist implements CircuitListener {
           byte[] BusBitConnection = ((Splitter) currentSplitter).GetEndpoints();
           if (end == 0) {
             /* this is a main net, find the connected end */
-            Byte SplitterEnd = BusBitConnection[bitIndex];
+            if (bitIndex < 0 || bitIndex >= BusBitConnection.length) continue;
+            byte SplitterEnd = BusBitConnection[bitIndex];
+            if (SplitterEnd <= 0 || SplitterEnd >= ends.size()) continue;
             /* Find the corresponding Net index */
             Byte Netindex = 0;
             for (int index = 0; index < bitIndex; index++) {
@@ -1396,6 +1398,7 @@ public class Netlist implements CircuitListener {
                 Rootindices.add(b);
               }
             }
+            if (bitIndex < 0 || bitIndex >= Rootindices.size()) continue;
             Net RootNet = null;
             for (Net thisnet : MyNets) {
               if (thisnet.contains(currentSplitter.getEnd(0).getLocation())) {
@@ -1735,13 +1738,17 @@ public class Netlist implements CircuitListener {
     /* Check if we have a connection to another splitter */
     for (Component currentSplitter : SplitterList) {
       List<EndData> ends = currentSplitter.getEnds();
+      SplitterAttributes sattrs = (SplitterAttributes) currentSplitter.getAttributeSet();
       for (byte end = 0; end < ends.size(); end++) {
+        if (end > 0 && sattrs.isNoConnect(end)) continue;
         if (thisNet.contains(ends.get(end).getLocation())) {
           /* Here we have to process the inherited bits of the parent */
           byte[] BusBitConnection = ((Splitter) currentSplitter).GetEndpoints();
           if (end == 0) {
             /* this is a main net, find the connected end */
-            Byte SplitterEnd = BusBitConnection[bitIndex];
+            if (bitIndex < 0 || bitIndex >= BusBitConnection.length) continue;
+            byte SplitterEnd = BusBitConnection[bitIndex];
+            if (SplitterEnd <= 0 || SplitterEnd >= ends.size()) continue;
             /* Find the corresponding Net index */
             Byte Netindex = 0;
             for (int index = 0; index < bitIndex; index++) {
@@ -1774,6 +1781,7 @@ public class Netlist implements CircuitListener {
                 Rootindices.add(b);
               }
             }
+            if (bitIndex < 0 || bitIndex >= Rootindices.size()) continue;
             Net RootNet = null;
             for (Net thisnet : MyNets) {
               if (thisnet.contains(currentSplitter.getEnd(0).getLocation())) {
@@ -1832,13 +1840,17 @@ public class Netlist implements CircuitListener {
     /* Check if we have a connection to another splitter */
     for (Component currentSplitter : SplitterList) {
       List<EndData> ends = currentSplitter.getEnds();
+      SplitterAttributes sattrs = (SplitterAttributes) currentSplitter.getAttributeSet();
       for (byte end = 0; end < ends.size(); end++) {
+        if (end > 0 && sattrs.isNoConnect(end)) continue;
         if (thisNet.contains(ends.get(end).getLocation())) {
           /* Here we have to process the inherited bits of the parent */
           byte[] BusBitConnection = ((Splitter) currentSplitter).GetEndpoints();
           if (end == 0) {
             /* this is a main net, find the connected end */
-            Byte SplitterEnd = BusBitConnection[bitIndex];
+            if (bitIndex < 0 || bitIndex >= BusBitConnection.length) continue;
+            byte SplitterEnd = BusBitConnection[bitIndex];
+            if (SplitterEnd <= 0 || SplitterEnd >= ends.size()) continue;
             /* Find the corresponding Net index */
             Byte Netindex = 0;
             for (int index = 0; index < bitIndex; index++) {
@@ -1866,6 +1878,7 @@ public class Netlist implements CircuitListener {
                 Rootindices.add(b);
               }
             }
+            if (bitIndex < 0 || bitIndex >= Rootindices.size()) continue;
             Net RootNet = null;
             for (Net thisnet : MyNets) {
               if (thisnet.contains(currentSplitter.getEnd(0).getLocation())) {

@@ -58,6 +58,7 @@ import com.cburch.logisim.gui.menu.MainMenuListener;
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.proj.ProjectActions;
+import com.cburch.logisim.proj.ProjectAutosave;
 import com.cburch.logisim.proj.ProjectEvent;
 import com.cburch.logisim.proj.ProjectListener;
 import com.cburch.logisim.proj.Projects;
@@ -86,6 +87,8 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Timer;
 
 import javax.swing.BorderFactory;
@@ -93,6 +96,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -152,12 +156,28 @@ public class Frame extends LFrame implements LocaleListener {
             topTab.setSelectedIndex(1); // sim explorer view
         }
       } else if (action == ProjectEvent.ACTION_SET_CURRENT) {
+        if (lastViewedCircuit != null && layoutCanvasPane != null && layoutZoomModel != null) {
+          circuitViewStates.put(
+              lastViewedCircuit,
+              new CircuitViewState(
+                  layoutZoomModel.getZoomFactor(),
+                  layoutCanvasPane.getViewport().getViewPosition()));
+        }
         if (event.getData() instanceof Circuit) {
+          Circuit nextCircuit = (Circuit) event.getData();
+          lastViewedCircuit = nextCircuit;
           setEditorView(EDIT_LAYOUT);
           if (appearance != null) {
             appearance.setCircuit(proj, proj.getCircuitState());
           }
+          CircuitViewState saved = circuitViewStates.get(nextCircuit);
+          if (saved != null && layoutZoomModel != null && layoutCanvasPane != null) {
+            layoutZoomModel.setZoomFactor(saved.zoomFactor);
+            SwingUtilities.invokeLater(
+                () -> layoutCanvasPane.getViewport().setViewPosition(saved.viewPosition));
+          }
         } else if (event.getData() instanceof HdlModel) {
+          lastViewedCircuit = null;
           setHdlEditorView((HdlModel) event.getData());
         }
         viewAttributes(proj.getTool());
@@ -299,6 +319,20 @@ public class Frame extends LFrame implements LocaleListener {
   private HdlContentView hdlEditor;
 
   private ZoomModel layoutZoomModel;
+  private CanvasPane layoutCanvasPane;
+  private final Map<Circuit, CircuitViewState> circuitViewStates = new IdentityHashMap<>();
+  private Circuit lastViewedCircuit;
+  private ProjectAutosave autosave;
+
+  private static final class CircuitViewState {
+    final double zoomFactor;
+    final Point viewPosition;
+
+    CircuitViewState(double zoomFactor, Point viewPosition) {
+      this.zoomFactor = zoomFactor;
+      this.viewPosition = viewPosition;
+    }
+  }
 
   private LayoutEditHandler layoutEditHandler;
 
@@ -326,6 +360,7 @@ public class Frame extends LFrame implements LocaleListener {
     layoutToolbarModel = new LayoutToolbarModel(this, proj);
     layoutCanvas = new Canvas(proj);
     CanvasPane canvasPane = new CanvasPane(layoutCanvas);
+    this.layoutCanvasPane = canvasPane;
     double[] Options = new double[49];
     for (int i = 0; i < 49; i++) {
       Options[i] = (double) ((i + 1) * 20);
@@ -434,6 +469,9 @@ public class Frame extends LFrame implements LocaleListener {
 
     LocaleManager.addLocaleListener(this);
     toolbox.updateStructure();
+    lastViewedCircuit = proj.getCurrentCircuit();
+    autosave = new ProjectAutosave(proj);
+    autosave.start();
     try {
        timer.schedule(ANNIMATIONICONTIMER, 1000, 500);
     } catch (IllegalStateException e) {
@@ -487,6 +525,9 @@ public class Frame extends LFrame implements LocaleListener {
     if (result == 0) {
       ret = ProjectActions.doSave(proj);
     } else if (result == 1) {
+      if (proj.getLogisimFile() != null) {
+        ProjectAutosave.deleteAutosave(proj.getLogisimFile().getLoader().getMainFile());
+      }
       if (disposeOnDiscard) dispose();
       ret = true;
     } else {
@@ -494,6 +535,14 @@ public class Frame extends LFrame implements LocaleListener {
     }
 
     return ret;
+  }
+
+  @Override
+  public void dispose() {
+    if (autosave != null) {
+      autosave.stop();
+    }
+    super.dispose();
   }
 
   public Canvas getCanvas() {

@@ -158,6 +158,12 @@ class XmlReader {
         }
       }
 
+      if (attrsDefined.containsKey("type")
+          && !attrsDefined.containsKey("output")
+          && "output".equalsIgnoreCase(attrsDefined.get("type"))) {
+        attrsDefined.put("output", "true");
+      }
+
       if (attrs == null) return;
 
       LogisimVersion ver = sourceVersion;
@@ -194,9 +200,20 @@ class XmlReader {
           try {
             Object val = attr.parse(attrVal);
             attrs.setValue(attr, val);
-          } catch (NumberFormatException e) {
-            if (messages == null) messages = new ArrayList<String>();
-            messages.add(StringUtil.format(S.get("attrValueInvalidError"), attrVal, attrName));
+          } catch (RuntimeException e) {
+            String compCtx = parentElt.getAttribute("name");
+            if (compCtx == null || compCtx.isEmpty()) {
+              compCtx = parentElt.getTagName();
+            }
+            ReadContext.this.addError(
+                "属性 " + attrName + "=\"" + attrVal + "\" 不兼容，已回退为默认值",
+                compCtx);
+            if (setDefaults) {
+              Object val = defaults.getDefaultAttributeValue(attr, ver);
+              if (val != null) {
+                attrs.setValue(attr, val);
+              }
+            }
           }
         }
       }
@@ -511,7 +528,8 @@ class XmlReader {
             file.addMessage(sub_elt.getAttribute("value"));
             break;
           default:
-            throw new IllegalArgumentException("Invalid node in logisim file: " + name);
+            addError("已忽略不兼容的顶层节点: <" + name + ">", "project");
+            break;
         }
       }
 
@@ -519,6 +537,16 @@ class XmlReader {
       XmlCircuitReader builder;
       builder = new XmlCircuitReader(this, circuitsData, HolyCrossFile, IsEvolutionFile);
       builder.execute();
+
+      if (sourceVersion != null
+          && sourceVersion.compareTo(LogisimVersion.get(3, 4, 0)) >= 0
+          && !messages.isEmpty()) {
+        messages.add(
+            0,
+            "当前文件由较新版本 ("
+                + sourceVersion
+                + ") 创建，已启用容错导入；以下不兼容项已跳过或回退为默认值，请手动核对替换：");
+      }
     }
 
     Tool toTool(Element elt) throws XmlReaderException {

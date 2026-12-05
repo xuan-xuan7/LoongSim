@@ -161,6 +161,39 @@ final class FpgaWorkbench extends JFrame {
     step3TitleLabel = step3[0];
     step3DescLabel = step3[1];
     panel.add(Box.createVerticalGlue());
+
+    javax.swing.JSeparator sep = new javax.swing.JSeparator();
+    sep.setForeground(new Color(51, 65, 85));
+    sep.setBackground(new Color(51, 65, 85));
+    sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+    sep.setAlignmentX(LEFT_ALIGNMENT);
+    panel.add(sep);
+    panel.add(Box.createVerticalStrut(14));
+
+    JLabel verifyTitle = new JLabel("交互验证");
+    verifyTitle.setForeground(new Color(226, 232, 240));
+    verifyTitle.setFont(verifyTitle.getFont().deriveFont(Font.BOLD, AppPreferences.getScaled(13f)));
+    verifyTitle.setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
+    verifyTitle.setAlignmentX(LEFT_ALIGNMENT);
+    panel.add(verifyTitle);
+
+    JLabel verifyDesc = new JLabel("<html>映射完成后，可在软件内<br>先行交互仿真验证</html>");
+    verifyDesc.setForeground(new Color(148, 163, 184));
+    verifyDesc.setFont(verifyDesc.getFont().deriveFont(AppPreferences.getScaled(11.5f)));
+    verifyDesc.setBorder(BorderFactory.createEmptyBorder(0, 4, 10, 4));
+    verifyDesc.setAlignmentX(LEFT_ALIGNMENT);
+    panel.add(verifyDesc);
+
+    emulateButton.setAlignmentX(LEFT_ALIGNMENT);
+    emulateButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, AppPreferences.getScaled(34)));
+    emulateButton.setBackground(new Color(30, 58, 138));
+    emulateButton.setForeground(Color.WHITE);
+    emulateButton.setFocusPainted(false);
+    emulateButton.setBorder(BorderFactory.createCompoundBorder(
+        BorderFactory.createLineBorder(new Color(59, 130, 246)),
+        BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+    panel.add(emulateButton);
+
     return panel;
   }
 
@@ -237,7 +270,6 @@ final class FpgaWorkbench extends JFrame {
     detectButton.addActionListener(event -> detectDevice());
     programButton.addActionListener(event -> programDevice());
     buttons.add(mappingButton);
-    buttons.add(emulateButton);
     buttons.add(generateButton);
     buttons.add(programButton);
     JPanel utilities = new JPanel(new FlowLayout(FlowLayout.LEFT));

@@ -333,8 +333,34 @@ public class ProjectActions {
       loader = new Loader(baseProject == null ? parent : baseProject.getFrame());
     }
 
+    File fileToLoad = f;
+    boolean recoveredFromAutosave = false;
+    if (ProjectAutosave.hasNewerAutosave(f)) {
+      String[] recoverOptions = {"从自动保存恢复", "打开原文件"};
+      int choice =
+          OptionPane.showOptionDialog(
+              parent,
+              "检测到比原文件更晚的自动保存备份，是否从中恢复未保存的修改？",
+              "恢复自动保存",
+              OptionPane.YES_NO_OPTION,
+              OptionPane.QUESTION_MESSAGE,
+              null,
+              recoverOptions,
+              recoverOptions[0]);
+      if (choice == 0) {
+        fileToLoad = ProjectAutosave.getAutosaveFile(f);
+        recoveredFromAutosave = true;
+      } else {
+        ProjectAutosave.deleteAutosave(f);
+      }
+    }
+
     try {
-      LogisimFile lib = loader.openLogisimFile(f);
+      LogisimFile lib = loader.openLogisimFile(fileToLoad);
+      if (recoveredFromAutosave && lib != null) {
+        loader.setMainFile(f);
+        lib.setDirty(true);
+      }
       AppPreferences.updateRecentFile(f);
       if (lib == null) return null;
       LibraryTools.RemovePresentLibraries(lib, new HashMap<String, Library>(), true);
@@ -344,6 +370,9 @@ public class ProjectActions {
       } else {
         updatecircs(lib, proj);
         proj.setLogisimFile(lib);
+      }
+      if (recoveredFromAutosave) {
+        proj.setFileAsDirty();
       }
     } catch (LoadFailedException ex) {
       if (!ex.isShown()) {
@@ -419,6 +448,7 @@ public class ProjectActions {
     if (ret) {
       AppPreferences.updateRecentFile(f);
       proj.setFileAsClean();
+      ProjectAutosave.deleteAutosave(f);
     }
     proj.setTool(oldTool);
     return ret;

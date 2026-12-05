@@ -51,17 +51,19 @@ class SimulatorTicker extends UniquelyNamedThread {
 
   @Override
   public void run() {
-    long lastTick = System.currentTimeMillis();
+    long lastTickNanos = System.nanoTime();
     while (true) {
-      boolean curShouldTick = shouldTick;
-      int millis = millisPerTickPhase;
-      int ticks = ticksPerTickPhase;
+      boolean curShouldTick;
+      int millis;
+      int ticks;
+      boolean wokeFromIdle = false;
       try {
         synchronized (this) {
           curShouldTick = shouldTick;
           millis = millisPerTickPhase;
           ticks = ticksPerTickPhase;
           while (!curShouldTick && ticksPending == 0 && !complete) {
+            wokeFromIdle = true;
             wait();
             curShouldTick = shouldTick;
             millis = millisPerTickPhase;
@@ -69,20 +71,34 @@ class SimulatorTicker extends UniquelyNamedThread {
           }
         }
       } catch (InterruptedException e) {
+        continue;
       }
 
       if (complete) break;
+      if (wokeFromIdle) {
+        lastTickNanos = System.nanoTime();
+      }
 
-      int toTick;
-      long now = System.currentTimeMillis();
-      if (curShouldTick && now - lastTick >= millis) {
-        toTick = ticks;
+      double periodNanos = (Math.max(1, millis) * 1_000_000.0) / Math.max(1, ticks);
+      int toTick = 0;
+      long now = System.nanoTime();
+      if (curShouldTick) {
+        long elapsed = now - lastTickNanos;
+        if (elapsed >= periodNanos) {
+          int due = (int) Math.min(16, Math.floor(elapsed / periodNanos));
+          toTick = Math.max(1, due);
+          if (elapsed > 200_000_000L) {
+            lastTickNanos = now;
+          } else {
+            lastTickNanos += (long) (toTick * periodNanos);
+          }
+        }
       } else {
         toTick = ticksPending;
+        lastTickNanos = now;
       }
 
       if (toTick > 0) {
-        lastTick = now;
         for (int i = 0; i < toTick; i++) {
           manager.requestTick();
         }
@@ -90,17 +106,15 @@ class SimulatorTicker extends UniquelyNamedThread {
           if (ticksPending > toTick) ticksPending -= toTick;
           else ticksPending = 0;
         }
-        // we fire tickCompleted in this thread so that other
-        // objects (in particular the repaint process) can slow
-        // the thread down.
       }
 
       try {
-        long nextTick = lastTick + millis;
-        int wait = (int) (nextTick - System.currentTimeMillis());
-        if (wait < 1) wait = 1;
-        if (wait > 100) wait = 100;
-        Thread.sleep(wait);
+        long nextTickNanos = lastTickNanos + (long) Math.ceil(periodNanos);
+        long waitNanos = nextTickNanos - System.nanoTime();
+        long waitMillis = waitNanos / 1_000_000L;
+        if (waitMillis < 1) waitMillis = 1;
+        if (waitMillis > 100) waitMillis = 100;
+        Thread.sleep(waitMillis);
       } catch (InterruptedException e) {
       }
     }

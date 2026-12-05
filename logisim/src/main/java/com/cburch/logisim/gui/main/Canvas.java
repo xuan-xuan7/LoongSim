@@ -496,16 +496,9 @@ public class Canvas extends JPanel
 
     @Override
     public void propagationCompleted(SimulatorEvent e) {
-      /*
-       * This was a good idea for a while... but it leads to problems when
-       * a repaint is done just before a user action takes place. //
-       * repaint - but only if it's been a while since the last one long
-       * now = System.currentTimeMillis(); if (now > lastRepaint +
-       * repaintDuration) { lastRepaint = now; // (ensure that multiple
-       * requests aren't made repaintDuration = 15 + (int) (20 *
-       * Math.random()); // repaintDuration is for jittering the repaints
-       * to // reduce aliasing effects repaint(); }
-       */
+      if (VIRTUAL_BOARD_OPEN_COUNT.get() > 0) {
+        return;
+      }
       paintThread.requestRepaint();
     }
 
@@ -519,6 +512,9 @@ public class Canvas extends JPanel
 
     @Override
     public void tickCompleted(SimulatorEvent e) {
+      if (VIRTUAL_BOARD_OPEN_COUNT.get() > 0) {
+        return;
+      }
       waitForRepaintDone();
     }
   }
@@ -835,7 +831,18 @@ public class Canvas extends JPanel
 
   private volatile boolean paintDirty = false; // only for within paintComponent
 
-  private boolean inPaint = false; // only for within paintComponent
+  private static final java.util.concurrent.atomic.AtomicInteger VIRTUAL_BOARD_OPEN_COUNT =
+      new java.util.concurrent.atomic.AtomicInteger(0);
+
+  public static void enterVirtualBoardMode() {
+    VIRTUAL_BOARD_OPEN_COUNT.incrementAndGet();
+  }
+
+  public static void exitVirtualBoardMode() {
+    VIRTUAL_BOARD_OPEN_COUNT.updateAndGet(v -> Math.max(0, v - 1));
+  }
+
+  private volatile boolean inPaint = false; // only for within paintComponent
 
   private Object repaintLock = new Object(); // for waitForRepaintDone
 
@@ -1336,9 +1343,12 @@ public class Canvas extends JPanel
 
   private void waitForRepaintDone() {
     synchronized (repaintLock) {
+      long deadline = System.currentTimeMillis() + 20L;
       try {
         while (inPaint) {
-          repaintLock.wait();
+          long remaining = deadline - System.currentTimeMillis();
+          if (remaining <= 0) break;
+          repaintLock.wait(remaining);
         }
       } catch (InterruptedException e) {
       }

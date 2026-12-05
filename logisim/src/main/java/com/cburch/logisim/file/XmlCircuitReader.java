@@ -236,6 +236,10 @@ public class XmlCircuitReader extends CircuitTransaction {
           }
         } catch (XmlReaderException e) {
           reader.addErrors(e, circData.circuit.getName() + "." + toComponentString(sub_elt));
+        } catch (RuntimeException e) {
+          reader.addError(
+              "组件加载失败已跳过: " + e.getMessage(),
+              circData.circuit.getName() + "." + toComponentString(sub_elt));
         }
       } else if (sub_elt_name.equals("wire")) {
         try {

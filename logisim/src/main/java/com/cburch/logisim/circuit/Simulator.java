@@ -32,13 +32,14 @@ import com.cburch.logisim.comp.ComponentDrawContext;
 import com.cburch.logisim.gui.generic.OptionPane;
 import com.cburch.logisim.prefs.AppPreferences;
 import com.cburch.logisim.util.UniquelyNamedThread;
-import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class Simulator {
 
   class PropagationManager extends UniquelyNamedThread {
 
-    private Propagator propagator = null;
+    private volatile Propagator propagator = null;
     private PropagationPoints stepPoints = new PropagationPoints();
     private volatile int ticksRequested = 0;
     private volatile int stepsRequested = 0;
@@ -100,21 +101,26 @@ public class Simulator {
 
           if (resetRequested) {
             resetRequested = false;
-            if (propagator != null) {
-              propagator.reset();
+            Propagator prop = propagator;
+            if (prop != null) {
+              prop.reset();
             }
             firePropagationCompleted();
             propagateRequested |= isRunning;
           }
-          // TODO: fix unsynchronized access to shared variables
           if (propagateRequested || ticksRequested > 0 || stepsRequested > 0) {
             boolean ticked = false;
+            Propagator prop = propagator;
             if (isRunning) {
               stepPoints.clear();
-              stepsRequested = 0;
-              if (propagator == null) {
+              synchronized (this) {
+                stepsRequested = 0;
+              }
+              if (prop == null) {
                 propagateRequested = false;
-                ticksRequested = 0;
+                synchronized (this) {
+                  ticksRequested = 0;
+                }
               } else {
                 ticked = ticksRequested > 0;
                 if (ticked) {
@@ -124,7 +130,8 @@ public class Simulator {
                   propagateRequested = false;
                   try {
                     exceptionEncountered = false;
-                    if (propagator != null) propagator.propagate();
+                    prop = propagator;
+                    if (prop != null) prop.propagate();
                   } catch (UnsupportedOperationException thr) {
                     thr.printStackTrace();
                     exceptionEncountered = true;
@@ -137,13 +144,17 @@ public class Simulator {
                 } while (propagateRequested);
                 if (isOscillating()) {
                   setIsRunning(false);
-                  ticksRequested = 0;
+                  synchronized (this) {
+                    ticksRequested = 0;
+                  }
                   propagateRequested = false;
                 }
               }
-            } else if (stepsRequested > 0) {
+            } else if (stepsRequested > 0 && prop != null) {
                 if (ticksRequested > 0 || (isTicking && !propagateRequested)) {
-                  ticksRequested = 1;
+                  synchronized (this) {
+                    ticksRequested = 1;
+                  }
                   doTick();
                 }
                 propagateRequested = false;
@@ -153,8 +164,8 @@ public class Simulator {
                 exceptionEncountered = false;
                 try {
                   stepPoints.clear();
-                  propagator.step(stepPoints);
-                  propagateRequested |= propagator.isPending();
+                  prop.step(stepPoints);
+                  propagateRequested |= prop.isPending();
                 } catch (Exception thr) {
                   thr.printStackTrace();
                   exceptionEncountered = true;
@@ -191,12 +202,12 @@ public class Simulator {
   }
 
   private volatile boolean isRunning = true;
-  private boolean isTicking = false;
-  private boolean exceptionEncountered = false;
-  private double tickFrequency = 1.0;
+  private volatile boolean isTicking = false;
+  private volatile boolean exceptionEncountered = false;
+  private volatile double tickFrequency = 1.0;
   private PropagationManager manager;
   private SimulatorTicker ticker;
-  private ArrayList<SimulatorListener> listeners = new ArrayList<SimulatorListener>();
+  private final List<SimulatorListener> listeners = new CopyOnWriteArrayList<SimulatorListener>();
 
   public Simulator() {
     manager = new PropagationManager();
@@ -226,21 +237,21 @@ public class Simulator {
 
   void firePropagationCompleted() {
     SimulatorEvent e = new SimulatorEvent(this);
-    for (SimulatorListener l : new ArrayList<SimulatorListener>(listeners)) {
+    for (SimulatorListener l : listeners) {
       l.propagationCompleted(e);
     }
   }
 
   void fireSimulatorStateChanged() {
     SimulatorEvent e = new SimulatorEvent(this);
-    for (SimulatorListener l : new ArrayList<SimulatorListener>(listeners)) {
+    for (SimulatorListener l : listeners) {
       l.simulatorStateChanged(e);
     }
   }
 
   void fireTickCompleted() {
     SimulatorEvent e = new SimulatorEvent(this);
-    for (SimulatorListener l : new ArrayList<SimulatorListener>(listeners)) {
+    for (SimulatorListener l : listeners) {
       l.tickCompleted(e);
     }
   }
