@@ -47,11 +47,15 @@ public class Simulator {
     private volatile boolean propagateRequested = false;
     private volatile boolean complete = false;
 
-    private void doTick() {
+    private static final int MAX_AUTO_TICKS = 256;
+
+    private void doTick(Propagator prop) {
       synchronized (this) {
-        ticksRequested--;
+        if (ticksRequested > 0) {
+          ticksRequested--;
+        }
       }
-      propagator.tick();
+      prop.tick();
     }
 
     public PropagationManager() {
@@ -77,10 +81,28 @@ public class Simulator {
     }
 
     public synchronized void requestTick() {
-      if (ticksRequested < 16) {
+      if (ticksRequested < MAX_AUTO_TICKS) {
         ticksRequested++;
       }
       notifyAll();
+    }
+
+    public synchronized void requestTicks(int count) {
+      if (count <= 0) return;
+      if (ticksRequested < MAX_AUTO_TICKS) {
+        ticksRequested = Math.min(MAX_AUTO_TICKS, ticksRequested + count);
+      }
+      notifyAll();
+    }
+
+    public synchronized void requestManualTicks(int count) {
+      if (count <= 0) return;
+      ticksRequested += count;
+      notifyAll();
+    }
+
+    public synchronized int getTicksRequested() {
+      return ticksRequested;
     }
 
     @Override
@@ -106,7 +128,11 @@ public class Simulator {
               prop.reset();
             }
             firePropagationCompleted();
-            propagateRequested |= isRunning;
+            synchronized (this) {
+              if (isRunning) {
+                propagateRequested = true;
+              }
+            }
           }
           if (propagateRequested || ticksRequested > 0 || stepsRequested > 0) {
             boolean ticked = false;
@@ -117,21 +143,30 @@ public class Simulator {
                 stepsRequested = 0;
               }
               if (prop == null) {
-                propagateRequested = false;
                 synchronized (this) {
+                  propagateRequested = false;
                   ticksRequested = 0;
                 }
               } else {
-                ticked = ticksRequested > 0;
-                if (ticked) {
-                  doTick();
+                boolean tickPending;
+                synchronized (this) {
+                  tickPending = ticksRequested > 0;
                 }
                 do {
-                  propagateRequested = false;
+                  synchronized (this) {
+                    propagateRequested = false;
+                  }
                   try {
                     exceptionEncountered = false;
                     prop = propagator;
-                    if (prop != null) prop.propagate();
+                    if (prop != null) {
+                      if (tickPending) {
+                        doTick(prop);
+                        ticked = true;
+                        tickPending = false;
+                      }
+                      prop.propagate();
+                    }
                   } catch (UnsupportedOperationException thr) {
                     thr.printStackTrace();
                     exceptionEncountered = true;
@@ -146,29 +181,36 @@ public class Simulator {
                   setIsRunning(false);
                   synchronized (this) {
                     ticksRequested = 0;
+                    propagateRequested = false;
                   }
-                  propagateRequested = false;
                 }
               }
             } else if (stepsRequested > 0 && prop != null) {
-                if (ticksRequested > 0 || (isTicking && !propagateRequested)) {
-                  synchronized (this) {
-                    ticksRequested = 1;
-                  }
-                  doTick();
+              boolean tickPending;
+              synchronized (this) {
+                tickPending = ticksRequested > 0 || (isTicking && !propagateRequested);
+                if (tickPending) {
+                  ticksRequested = 1;
                 }
                 propagateRequested = false;
-                synchronized (this) {
-                  stepsRequested--;
+                stepsRequested--;
+              }
+              exceptionEncountered = false;
+              try {
+                if (tickPending) {
+                  doTick(prop);
+                  ticked = true;
                 }
-                exceptionEncountered = false;
-                try {
-                  stepPoints.clear();
-                  prop.step(stepPoints);
-                  propagateRequested |= prop.isPending();
-                } catch (Exception thr) {
-                  thr.printStackTrace();
-                  exceptionEncountered = true;
+                stepPoints.clear();
+                prop.step(stepPoints);
+                synchronized (this) {
+                  if (prop.isPending()) {
+                    propagateRequested = true;
+                  }
+                }
+              } catch (Exception thr) {
+                thr.printStackTrace();
+                exceptionEncountered = true;
               }
             }
             if (ticked) {
@@ -330,17 +372,8 @@ public class Simulator {
   //TODO: convert half-cycle frequency to full-cycle frequency
   public void setTickFrequency(double freq) {
     if (tickFrequency != freq) {
-      int millis = (int) Math.round(1000 / freq);
-      int ticks;
-      if (millis > 0) {
-        ticks = 1;
-      } else {
-        millis = 1;
-        ticks = (int) Math.round(freq / 1000);
-      }
-
       tickFrequency = freq;
-      ticker.setTickFrequency(millis, ticks);
+      ticker.setTickFrequency(freq);
       renewTickerAwake();
       fireSimulatorStateChanged();
     }

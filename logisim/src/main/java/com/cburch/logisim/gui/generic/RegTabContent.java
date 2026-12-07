@@ -90,6 +90,8 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
   private GridBagConstraints c = new GridBagConstraints();
   private Project proj;
   private final AtomicBoolean refreshPending = new AtomicBoolean(false);
+  private final AtomicBoolean refreshDirty = new AtomicBoolean(false);
+  private final javax.swing.Timer trailingRefreshTimer;
   private volatile long lastRefreshNanos = 0L;
 
   private static HashMap<String, Component> registers = new HashMap<String, Component>();
@@ -98,6 +100,16 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
     super();
     setViewportView(panel);
     proj = frame.getProject();
+    trailingRefreshTimer =
+        new javax.swing.Timer(
+            100,
+            e -> {
+              if (isShowing() && refreshDirty.compareAndSet(true, false)) {
+                lastRefreshNanos = System.nanoTime();
+                fillArray();
+              }
+            });
+    trailingRefreshTimer.setRepeats(false);
     getVerticalScrollBar().setUnitIncrement(16);
     proj.getSimulator().addSimulatorListener(this);
     addHierarchyListener(
@@ -113,15 +125,28 @@ public class RegTabContent extends JScrollPane implements LocaleListener, Simula
   private void scheduleRefresh(boolean force) {
     if (!force && !isShowing()) return;
     long now = System.nanoTime();
-    if (!force && now - lastRefreshNanos < MIN_REFRESH_INTERVAL_NANOS) {
-      return;
-    }
-    if (refreshPending.compareAndSet(false, true)) {
+    if ((force || now - lastRefreshNanos >= MIN_REFRESH_INTERVAL_NANOS)
+        && refreshPending.compareAndSet(false, true)) {
       SwingUtilities.invokeLater(
           () -> {
             try {
               lastRefreshNanos = System.nanoTime();
+              refreshDirty.set(false);
               fillArray();
+            } finally {
+              refreshPending.set(false);
+            }
+          });
+      return;
+    }
+    refreshDirty.set(true);
+    if (refreshPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              if (isShowing() && refreshDirty.get() && !trailingRefreshTimer.isRunning()) {
+                trailingRefreshTimer.restart();
+              }
             } finally {
               refreshPending.set(false);
             }

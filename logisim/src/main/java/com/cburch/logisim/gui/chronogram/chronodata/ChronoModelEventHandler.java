@@ -54,11 +54,24 @@ public class ChronoModelEventHandler implements ModelListener {
   private String lastSysclk = "0";
   private int sysclkPos = -1;
   private final AtomicBoolean repaintPending = new AtomicBoolean(false);
+  private final AtomicBoolean repaintDirty = new AtomicBoolean(false);
+  private final javax.swing.Timer trailingRepaintTimer;
+  private volatile boolean disposed = false;
   private volatile long lastRepaintNanos = 0L;
 
   public ChronoModelEventHandler(ChronoFrame chronoFrame, Model model, Project prj)
       throws NoSysclkException {
     this.chronoFrame = chronoFrame;
+    this.trailingRepaintTimer =
+        new javax.swing.Timer(
+            33,
+            e -> {
+              if (!disposed && repaintDirty.compareAndSet(true, false)) {
+                lastRepaintNanos = System.nanoTime();
+                chronoFrame.repaintAll(false);
+              }
+            });
+    this.trailingRepaintTimer.setRepeats(false);
 
     this.chronoData = chronoFrame.getChronoData();
     model.addModelListener(this);
@@ -115,10 +128,12 @@ public class ChronoModelEventHandler implements ModelListener {
           }
           int pos = 0;
 
-          for (Value v : values) {
-            chronoData.appendValueToSignal(signalNamesKeepOrder[pos++], v.toString());
+          synchronized (chronoData) {
+            for (Value v : values) {
+              chronoData.appendValueToSignal(signalNamesKeepOrder[pos++], v.toString());
+            }
+            chronoFrame.getChronoData().updateRealTimeExpandedBus();
           }
-          chronoFrame.getChronoData().updateRealTimeExpandedBus();
           scheduleRepaint();
         }
       } catch (Exception ex) {
@@ -128,21 +143,42 @@ public class ChronoModelEventHandler implements ModelListener {
   }
 
   private void scheduleRepaint() {
+    if (disposed) return;
     long now = System.nanoTime();
-    if (now - lastRepaintNanos < REPAINT_INTERVAL_NANOS) {
+    if (now - lastRepaintNanos >= REPAINT_INTERVAL_NANOS
+        && repaintPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              if (!disposed) {
+                lastRepaintNanos = System.nanoTime();
+                repaintDirty.set(false);
+                chronoFrame.repaintAll(false);
+              }
+            } finally {
+              repaintPending.set(false);
+            }
+          });
       return;
     }
+    repaintDirty.set(true);
     if (repaintPending.compareAndSet(false, true)) {
       SwingUtilities.invokeLater(
           () -> {
             try {
-              lastRepaintNanos = System.nanoTime();
-              chronoFrame.repaintAll(false);
+              if (!disposed && repaintDirty.get() && !trailingRepaintTimer.isRunning()) {
+                trailingRepaintTimer.restart();
+              }
             } finally {
               repaintPending.set(false);
             }
           });
     }
+  }
+
+  public void dispose() {
+    disposed = true;
+    trailingRepaintTimer.stop();
   }
 
   @Override

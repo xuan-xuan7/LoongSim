@@ -49,8 +49,10 @@ import java.awt.Graphics2D;
 import java.awt.Stroke;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -197,7 +199,7 @@ class CircuitWires {
   // derived data
   private Bounds bounds = Bounds.EMPTY_BOUNDS;
 
-  private BundleMap masterBundleMap = null;
+  private volatile BundleMap masterBundleMap = null;
 
   CircuitWires() {}
 
@@ -599,6 +601,8 @@ class CircuitWires {
   // create the new bundle map.
 
   /*synchronized*/ private BundleMap getBundleMap() {
+    BundleMap existing = masterBundleMap;
+    if (existing != null) return existing;
     if (SwingUtilities.isEventDispatchThread()) {
       // AWT event thread.
       if (masterBundleMap != null) return masterBundleMap;
@@ -718,9 +722,8 @@ class CircuitWires {
   //
   void propagate(CircuitState circState, Set<Location> points) {
     BundleMap map = getBundleMap();
-    CopyOnWriteArraySet<WireThread> dirtyThreads =
-        new CopyOnWriteArraySet<WireThread>(); // affected
-    // threads
+    Set<WireThread> dirtyThreads =
+        Collections.newSetFromMap(new IdentityHashMap<WireThread, Boolean>()); // affected threads
 
     // get state, or create a new one if current state is outdated
     State s = circState.getWireData();
@@ -766,16 +769,18 @@ class CircuitWires {
     if (dirtyThreads.isEmpty()) return;
 
     // determine values of affected threads
-    HashSet<ThreadBundle> bundles = new HashSet<ThreadBundle>();
+    Set<WireBundle> affectedBundles =
+        Collections.newSetFromMap(new IdentityHashMap<WireBundle, Boolean>());
     for (WireThread t : dirtyThreads) {
       Value v = getThreadValue(circState, t);
       s.thr_values.put(t, v);
-      bundles.addAll(t.getBundles());
+      for (ThreadBundle tb : t.getBundles()) {
+        affectedBundles.add(tb.b);
+      }
     }
 
     // now propagate values through circuit
-    for (ThreadBundle tb : bundles) {
-      WireBundle b = tb.b;
+    for (WireBundle b : affectedBundles) {
 
       Value bv = null;
       if (!b.isValid() || b.threads == null) {; // do nothing

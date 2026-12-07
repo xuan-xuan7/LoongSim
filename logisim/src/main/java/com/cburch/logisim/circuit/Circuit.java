@@ -831,10 +831,12 @@ public class Circuit {
     if (comp == null) return false;
     Location loc = comp.getLocation();
     ComponentFactory factory = comp.getFactory();
+    Bounds bounds = comp.getBounds();
     for (Component existing : getNonWires()) {
       if (existing != comp
           && existing.getLocation().equals(loc)
-          && existing.getFactory().equals(factory)) {
+          && existing.getFactory().equals(factory)
+          && existing.getBounds().equals(bounds)) {
         return true;
       }
     }

@@ -350,8 +350,10 @@ public class ProjectActions {
       if (choice == 0) {
         fileToLoad = ProjectAutosave.getAutosaveFile(f);
         recoveredFromAutosave = true;
-      } else {
+      } else if (choice == 1) {
         ProjectAutosave.deleteAutosave(f);
+      } else {
+        return null;
       }
     }
 
@@ -359,6 +361,11 @@ public class ProjectActions {
       LogisimFile lib = loader.openLogisimFile(fileToLoad);
       if (recoveredFromAutosave && lib != null) {
         loader.setMainFile(f);
+        String origName = f.getName();
+        if (origName.toLowerCase(Locale.ROOT).endsWith(Loader.LOGISIM_EXTENSION)) {
+          origName = origName.substring(0, origName.length() - Loader.LOGISIM_EXTENSION.length());
+        }
+        lib.setName(origName);
         lib.setDirty(true);
       }
       AppPreferences.updateRecentFile(f);
@@ -373,6 +380,7 @@ public class ProjectActions {
       }
       if (recoveredFromAutosave) {
         proj.setFileAsDirty();
+        proj.setForcedDirty();
       }
     } catch (LoadFailedException ex) {
       if (!ex.isShown()) {
@@ -533,7 +541,13 @@ public class ProjectActions {
               OptionPane.YES_NO_OPTION);
       if (confirm != OptionPane.YES_OPTION) return false;
     }
-    return doSave(proj, f);
+    File oldMain = proj.getLogisimFile() == null || proj.getLogisimFile().getLoader() == null
+        ? null : proj.getLogisimFile().getLoader().getMainFile();
+    boolean saved = doSave(proj, f);
+    if (saved && oldMain != null && !oldMain.equals(f)) {
+      ProjectAutosave.deleteAutosave(oldMain);
+    }
+    return saved;
   }
 
   private ProjectActions() {}

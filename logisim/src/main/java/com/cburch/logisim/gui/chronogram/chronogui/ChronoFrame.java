@@ -146,11 +146,22 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
   private JSplitPane mainSplitPane;
   private TimelineParam timelineParam;
   private boolean selectionDirty;
+  private com.cburch.logisim.gui.log.Model boundModel;
+  private LogPanel selectionTabPanel;
+  private LogPanel tableTabPanel;
   private final ModelListener selectionWatcher = new ModelListener() {
     @Override public void entryAdded(ModelEvent event, com.cburch.logisim.data.Value[] values) {}
     @Override public void filePropertyChanged(ModelEvent event) {}
     @Override public void selectionChanged(ModelEvent event) {
       selectionDirty = true;
+      if (tabbedPane != null && tabbedPane.getSelectedComponent() == mainSplitPane) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+          if (selectionDirty && tabbedPane != null
+              && tabbedPane.getSelectedComponent() == mainSplitPane) {
+            rebuildWaveformFromSelection();
+          }
+        });
+      }
     }
   };
   // event managers
@@ -197,9 +208,10 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
     }
     chronogramData = new ChronoData();
     try {
-      chronoModelEventHandler = new ChronoModelEventHandler(this, logFrame.getModel(), prj);
-      if (logFrame.getModel() != null) {
-        logFrame.getModel().addModelListener(selectionWatcher);
+      boundModel = logFrame.getModel();
+      chronoModelEventHandler = new ChronoModelEventHandler(this, boundModel, prj);
+      if (boundModel != null) {
+        boundModel.addModelListener(selectionWatcher);
       }
       createMainStructure();
       fillMainSPlitPane();
@@ -279,13 +291,13 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
     mainSplitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
     tabbedPane = new JTabbedPane();
     if (logFrame != null) {
-      LogPanel selectionPanel = logFrame.createSelectionPanel();
-      tabbedPane.addTab(selectionPanel.getTitle(), selectionPanel);
+      selectionTabPanel = logFrame.createSelectionPanel();
+      tabbedPane.addTab(selectionTabPanel.getTitle(), selectionTabPanel);
     }
     tabbedPane.addTab("波形显示", mainSplitPane);
     if (logFrame != null) {
-      LogPanel tablePanel = logFrame.createTablePanel();
-      tabbedPane.addTab(tablePanel.getTitle(), tablePanel);
+      tableTabPanel = logFrame.createTablePanel();
+      tabbedPane.addTab(tableTabPanel.getTitle(), tableTabPanel);
     }
     tabbedPane.addChangeListener(e -> {
       if (tabbedPane.getSelectedComponent() == mainSplitPane && selectionDirty) {
@@ -453,9 +465,14 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
     if (chronoModelEventHandler != null) {
       logFrame.getModel().removeModelListener(chronoModelEventHandler);
     }
+    if (chronoModelEventHandler != null && boundModel != null) {
+      boundModel.removeModelListener(chronoModelEventHandler);
+      chronoModelEventHandler.dispose();
+    }
     chronogramData = new ChronoData();
     try {
-      chronoModelEventHandler = new ChronoModelEventHandler(this, logFrame.getModel(), project);
+      boundModel = logFrame.getModel();
+      chronoModelEventHandler = new ChronoModelEventHandler(this, boundModel, project);
       rightPanel = null;
       fillMainSPlitPane();
       if (chronogramData.size() == 0) {
@@ -516,10 +533,12 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
    * @param expand true: expand, false:contract
    */
   public void toggleBusExpand(SignalDataBus choosenBus, boolean expand) {
-    if (expand) {
-      chronogramData.expandBus(choosenBus);
-    } else {
-      chronogramData.contractBus(choosenBus);
+    synchronized (chronogramData) {
+      if (expand) {
+        chronogramData.expandBus(choosenBus);
+      } else {
+        chronogramData.contractBus(choosenBus);
+      }
     }
     fillMainSPlitPane();
   }
@@ -530,30 +549,35 @@ public class ChronoFrame extends LFrame implements KeyListener, WindowListener {
   @Override
   public void windowClosed(WindowEvent we) {}
 
-  @Override
-  public void windowClosing(WindowEvent we) {
+  private void detachAllListeners() {
     if (simulator != null) {
       simulator.removeSimulatorListener(simListener);
     }
-    if (logFrame != null && logFrame.getModel() != null) {
-      logFrame.getModel().removeModelListener(selectionWatcher);
+    if (boundModel != null) {
+      boundModel.removeModelListener(selectionWatcher);
       if (chronoModelEventHandler != null) {
-        logFrame.getModel().removeModelListener(chronoModelEventHandler);
+        boundModel.removeModelListener(chronoModelEventHandler);
       }
+    }
+    if (chronoModelEventHandler != null) {
+      chronoModelEventHandler.dispose();
+    }
+    if (selectionTabPanel != null) {
+      selectionTabPanel.modelChanged(boundModel, null);
+    }
+    if (tableTabPanel != null) {
+      tableTabPanel.modelChanged(boundModel, null);
     }
   }
 
   @Override
+  public void windowClosing(WindowEvent we) {
+    detachAllListeners();
+  }
+
+  @Override
   public void dispose() {
-    if (simulator != null) {
-      simulator.removeSimulatorListener(simListener);
-    }
-    if (logFrame != null && logFrame.getModel() != null) {
-      logFrame.getModel().removeModelListener(selectionWatcher);
-      if (chronoModelEventHandler != null) {
-        logFrame.getModel().removeModelListener(chronoModelEventHandler);
-      }
-    }
+    detachAllListeners();
     super.dispose();
   }
 

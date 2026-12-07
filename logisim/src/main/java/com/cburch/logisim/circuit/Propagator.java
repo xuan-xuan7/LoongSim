@@ -43,25 +43,29 @@ import java.util.PriorityQueue;
 import java.util.Random;
 
 public class Propagator {
-  private static class ComponentPoint {
-    Component cause;
-    Location loc;
+  private static class VisitedEntry {
+    final CircuitState state;
+    final Component cause;
+    final Location loc;
 
-    public ComponentPoint(Component cause, Location loc) {
+    VisitedEntry(CircuitState state, Component cause, Location loc) {
+      this.state = state;
       this.cause = cause;
       this.loc = loc;
     }
 
     @Override
     public boolean equals(Object other) {
-      if (!(other instanceof ComponentPoint)) return false;
-      ComponentPoint o = (ComponentPoint) other;
-      return this.cause.equals(o.cause) && this.loc.equals(o.loc);
+      if (!(other instanceof VisitedEntry)) return false;
+      VisitedEntry o = (VisitedEntry) other;
+      return this.state == o.state && this.cause.equals(o.cause) && this.loc.equals(o.loc);
     }
 
     @Override
     public int hashCode() {
-      return 31 * cause.hashCode() + loc.hashCode();
+      int h = System.identityHashCode(state);
+      h = 31 * h + cause.hashCode();
+      return 31 * h + loc.hashCode();
     }
   }
 
@@ -152,11 +156,12 @@ public class Propagator {
   private volatile int simRandomShift;
 
   private PriorityQueue<SetData> toProcess = new PriorityQueue<SetData>();
+  private HashSet<VisitedEntry> stepVisited = new HashSet<VisitedEntry>(64);
   private int clock = 0;
-  private boolean isOscillating = false;
+  private volatile boolean isOscillating = false;
   private boolean oscAdding = false;
   private PropagationPoints oscPoints = new PropagationPoints();
-  private int ticks = 0;
+  private volatile int ticks = 0;
   private Random noiseSource = new Random();
   private int noiseCount = 0;
 
@@ -173,11 +178,12 @@ public class Propagator {
   }
 
   private SetData addCause(CircuitState state, SetData head, SetData data) {
+    if (data.loc == null) return head;
     if (data.val == null) { // actually, it should be removed
       return removeCause(state, head, data.loc, data.cause);
     }
 
-    HashMap<Location, SetData> causes = state.causes;
+    java.util.Map<Location, SetData> causes = state.causes;
 
     // first check whether this is change of previous info.
     boolean replaced = false;
@@ -313,7 +319,8 @@ public class Propagator {
   }
 
   private SetData removeCause(CircuitState state, SetData head, Location loc, Component cause) {
-    HashMap<Location, SetData> causes = state.causes;
+    if (loc == null) return head;
+    java.util.Map<Location, SetData> causes = state.causes;
     if (head == null) {;
     } else if (head.cause == cause) {
       head = head.next;
@@ -379,9 +386,12 @@ public class Propagator {
     PropagationPoints oldOsc = oscPoints;
     oscAdding = changedPoints != null;
     oscPoints = changedPoints;
-    stepInternal(changedPoints);
-    oscAdding = false;
-    oscPoints = oldOsc;
+    try {
+      stepInternal(changedPoints);
+    } finally {
+      oscAdding = false;
+      oscPoints = oldOsc;
+    }
   }
 
   private void stepInternal(PropagationPoints changedPoints) {
@@ -391,8 +401,7 @@ public class Propagator {
     clock = toProcess.peek().time;
 
     // propagate all values for this clock tick
-    HashMap<CircuitState, HashSet<ComponentPoint>> visited =
-        new HashMap<CircuitState, HashSet<ComponentPoint>>();
+    stepVisited.clear();
     while (true) {
       SetData data = toProcess.peek();
       if (data == null || data.time != clock) break;
@@ -400,20 +409,7 @@ public class Propagator {
       CircuitState state = data.state;
 
       // if it's already handled for this clock tick, continue
-      HashSet<ComponentPoint> handled = visited.get(state);
-      if (handled != null) {
-        if (!handled.add(new ComponentPoint(data.cause, data.loc))) continue;
-      } else {
-        handled = new HashSet<ComponentPoint>();
-        visited.put(state, handled);
-        handled.add(new ComponentPoint(data.cause, data.loc));
-      }
-
-      /*
-       * DEBUGGING - comment out Simulator.log(data.time + ": proc " +
-       * data.loc + " in " + data.state + " to " + data.val + " by " +
-       * data.cause); //
-       */
+      if (!stepVisited.add(new VisitedEntry(state, data.cause, data.loc))) continue;
 
       if (changedPoints != null) changedPoints.add(state, data.loc);
 
@@ -428,6 +424,7 @@ public class Propagator {
         state.markPointAsDirty(data.loc);
       }
     }
+    stepVisited.clear();
 
     clearDirtyPoints();
     clearDirtyComponents();

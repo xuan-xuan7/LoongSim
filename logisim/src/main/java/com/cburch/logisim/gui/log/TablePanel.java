@@ -215,7 +215,10 @@ class TablePanel extends LogPanel {
   @Override
   public void modelChanged(Model oldModel, Model newModel) {
     if (oldModel != null) oldModel.removeModelListener(myListener);
-    if (newModel != null) newModel.addModelListener(myListener);
+    if (newModel != null) {
+      newModel.addModelListener(myListener);
+      myListener.computeRowCount();
+    }
   }
 
   @Override

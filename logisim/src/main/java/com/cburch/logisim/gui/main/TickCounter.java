@@ -49,11 +49,11 @@ class TickCounter implements SimulatorListener {
     queueSize = 0;
   }
 
-  public void clear() {
+  public synchronized void clear() {
     queueSize = 0;
   }
 
-  public String getTickRate() {
+  public synchronized String getTickRate() {
     int size = queueSize;
     if (size <= 1) {
       return "";
@@ -79,7 +79,7 @@ class TickCounter implements SimulatorListener {
         double min = rate;
         if (baseStart < 0) {
           baseStart += maxSize;
-          for (int i = baseStart + maxSize; i < maxSize; i++) {
+          for (int i = baseStart; i < maxSize; i++) {
             double x = queueRates[i];
             if (x < min) min = x;
           }
@@ -104,7 +104,7 @@ class TickCounter implements SimulatorListener {
     }
   }
 
-  public void propagationCompleted(SimulatorEvent e) {
+  public synchronized void propagationCompleted(SimulatorEvent e) {
     Simulator sim = e.getSource();
     if (!sim.isTicking()) {
       queueSize = 0;
@@ -144,11 +144,11 @@ class TickCounter implements SimulatorListener {
     }
   }
 
-  public void simulatorStateChanged(SimulatorEvent e) {
+  public synchronized void simulatorStateChanged(SimulatorEvent e) {
     propagationCompleted(e);
   }
 
-  public void tickCompleted(SimulatorEvent e) {
+  public synchronized void tickCompleted(SimulatorEvent e) {
     Simulator sim = e.getSource();
     if (!sim.isTicking()) {
       queueSize = 0;
@@ -162,32 +162,35 @@ class TickCounter implements SimulatorListener {
       int curSize = queueSize;
       int maxSize = queueTimes.length;
       int start = queueStart;
+      int nextSize = curSize;
+      int nextStart = start;
       int end;
       if (curSize < maxSize) { // new sample is added into queue
         end = start + curSize;
         if (end >= maxSize) {
           end -= maxSize;
         }
-        curSize++;
-        queueSize = curSize;
+        nextSize = curSize + 1;
       } else { // new sample replaces oldest value in queue
         end = queueStart;
         if (end + 1 >= maxSize) {
-          queueStart = 0;
+          nextStart = 0;
         } else {
-          queueStart = end + 1;
+          nextStart = end + 1;
         }
       }
       long startTime = queueTimes[start];
       long endTime = System.currentTimeMillis();
       double rate;
-      if (startTime == endTime || curSize <= 1) {
+      if (startTime == endTime || nextSize <= 1) {
         rate = Double.MAX_VALUE;
       } else {
-        rate = 1000.0 * (curSize - 1) / (endTime - startTime);
+        rate = 1000.0 * (nextSize - 1) / (endTime - startTime);
       }
       queueTimes[end] = endTime;
       queueRates[end] = rate;
+      queueSize = nextSize;
+      queueStart = nextStart;
     }
   }
 }

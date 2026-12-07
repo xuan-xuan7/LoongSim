@@ -35,7 +35,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -60,56 +59,51 @@ final class VirtualBoardFrame extends JFrame {
   private static final Color SEG_ON = new Color(239, 68, 68);
   private static final Color SEG_OFF = new Color(69, 10, 10, 120);
 
-  private static final class FreqChoice {
-    final String label;
-    final double hz;
-
-    FreqChoice(String label, double hz) {
-      this.label = label;
-      this.hz = hz;
-    }
-
-    @Override
-    public String toString() {
-      return label;
-    }
-  }
-
-  private static final FreqChoice[] FREQ_CHOICES = {
-      new FreqChoice("1 Hz", 1.0),
-      new FreqChoice("4 Hz", 4.0),
-      new FreqChoice("16 Hz", 16.0),
-      new FreqChoice("64 Hz", 64.0),
-      new FreqChoice("256 Hz", 256.0),
-      new FreqChoice("1 kHz", 1024.0),
-      new FreqChoice("4 kHz", 4096.0)
-  };
-
   private final Project project;
   private final Simulator simulator;
   private final VirtualBoardModel model;
   private final FpgaTargetPlatform platform;
   private final BoardCanvas canvas;
   private final JToggleButton clockToggle = new JToggleButton("运行时钟");
-  private final JComboBox<FreqChoice> freqCombo = new JComboBox<>(FREQ_CHOICES);
+  private final JLabel freqLabel = new JLabel();
+  private final TickCounter tickCounter = new TickCounter();
+  private final javax.swing.Timer freqRefreshTimer;
   private static final long REPAINT_INTERVAL_NANOS = 33_000_000L; // ~30 FPS
   private final AtomicBoolean repaintPending = new AtomicBoolean(false);
+  private final AtomicBoolean repaintDirty = new AtomicBoolean(false);
+  private final AtomicBoolean resetInputsAfterReset = new AtomicBoolean(false);
   private final AtomicBoolean virtualBoardModeActive = new AtomicBoolean(false);
+  private final javax.swing.Timer trailingRepaintTimer;
+  private volatile boolean disposed = false;
   private volatile long lastRepaintNanos = 0L;
-  private boolean syncingControls = false;
 
   private void scheduleBoardRepaint() {
-    if (!isShowing()) return;
+    if (disposed) return;
     long now = System.nanoTime();
-    if (now - lastRepaintNanos < REPAINT_INTERVAL_NANOS) {
+    if (now - lastRepaintNanos >= REPAINT_INTERVAL_NANOS
+        && repaintPending.compareAndSet(false, true)) {
+      SwingUtilities.invokeLater(
+          () -> {
+            try {
+              if (!disposed) {
+                lastRepaintNanos = System.nanoTime();
+                repaintDirty.set(false);
+                canvas.repaint();
+              }
+            } finally {
+              repaintPending.set(false);
+            }
+          });
       return;
     }
+    repaintDirty.set(true);
     if (repaintPending.compareAndSet(false, true)) {
       SwingUtilities.invokeLater(
           () -> {
             try {
-              lastRepaintNanos = System.nanoTime();
-              canvas.repaint();
+              if (!disposed && repaintDirty.get() && !trailingRepaintTimer.isRunning()) {
+                trailingRepaintTimer.restart();
+              }
             } finally {
               repaintPending.set(false);
             }
@@ -120,11 +114,19 @@ final class VirtualBoardFrame extends JFrame {
   private final SimulatorListener simListener = new SimulatorListener() {
     @Override
     public void propagationCompleted(SimulatorEvent e) {
+      tickCounter.propagationCompleted(e);
+      if (resetInputsAfterReset.compareAndSet(true, false)) {
+        model.resetInputs();
+        if (simulator != null) {
+          simulator.requestPropagate();
+        }
+      }
       scheduleBoardRepaint();
     }
 
     @Override
     public void simulatorStateChanged(SimulatorEvent e) {
+      tickCounter.simulatorStateChanged(e);
       SwingUtilities.invokeLater(() -> {
         syncClockControls();
         canvas.repaint();
@@ -133,6 +135,7 @@ final class VirtualBoardFrame extends JFrame {
 
     @Override
     public void tickCompleted(SimulatorEvent e) {
+      tickCounter.tickCompleted(e);
       scheduleBoardRepaint();
     }
   };
@@ -145,6 +148,16 @@ final class VirtualBoardFrame extends JFrame {
     this.model = model;
     this.platform = model.getPlatform();
     this.canvas = new BoardCanvas();
+    this.trailingRepaintTimer =
+        new javax.swing.Timer(
+            33,
+            e -> {
+              if (!disposed && repaintDirty.compareAndSet(true, false)) {
+                lastRepaintNanos = System.nanoTime();
+                canvas.repaint();
+              }
+            });
+    this.trailingRepaintTimer.setRepeats(false);
 
     setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
     setMinimumSize(new Dimension(AppPreferences.getScaled(860), AppPreferences.getScaled(560)));
@@ -159,17 +172,18 @@ final class VirtualBoardFrame extends JFrame {
 
     if (simulator != null) {
       simulator.addSimulatorListener(simListener);
-      model.resetInputs();
       simulator.setIsTicking(false);
       if (!simulator.isRunning()) {
         simulator.setIsRunning(true);
       }
+      resetInputsAfterReset.set(true);
       simulator.requestReset();
-      simulator.requestPropagate();
     }
     if (virtualBoardModeActive.compareAndSet(false, true)) {
-      Canvas.enterVirtualBoardMode();
+      Canvas.enterVirtualBoardMode(project);
     }
+    freqRefreshTimer = new javax.swing.Timer(500, e -> updateFrequencyLabel());
+    freqRefreshTimer.start();
     syncClockControls();
   }
 
@@ -205,29 +219,25 @@ final class VirtualBoardFrame extends JFrame {
         simulator.tick(2);
       }
     });
-    freqCombo.setFocusable(false);
-    freqCombo.addActionListener(e -> {
-      if (syncingControls) return;
-      FreqChoice choice = (FreqChoice) freqCombo.getSelectedItem();
-      if (simulator != null && choice != null) {
-        simulator.setTickFrequency(choice.hz);
-      }
-    });
+    freqLabel.setForeground(MUTED);
+    freqLabel.setFont(freqLabel.getFont().deriveFont(AppPreferences.getScaled(12f)));
     JButton resetBtn = new JButton("重置电路");
     resetBtn.setFocusable(false);
     resetBtn.addActionListener(e -> {
-      model.resetInputs();
       if (simulator != null) {
+        if (!simulator.isRunning()) simulator.setIsRunning(true);
+        resetInputsAfterReset.set(true);
         simulator.requestReset();
+      } else {
+        model.resetInputs();
+        canvas.repaint();
       }
-      canvas.repaint();
     });
 
     left.add(clockToggle);
     left.add(stepBtn);
-    left.add(new JLabel("频率"));
-    left.add(freqCombo);
     left.add(resetBtn);
+    left.add(freqLabel);
     bar.add(left, BorderLayout.WEST);
 
     JLabel hint = new JLabel("点击开关翻转电平，按住按钮输入高电平；未映射外设呈灰暗状态");
@@ -239,34 +249,57 @@ final class VirtualBoardFrame extends JFrame {
 
   private void syncClockControls() {
     if (simulator == null) return;
-    syncingControls = true;
-    try {
-      boolean ticking = simulator.isTicking();
-      clockToggle.setSelected(ticking);
-      clockToggle.setText(ticking ? "暂停时钟" : "运行时钟");
-      double hz = simulator.getTickFrequency();
-      int bestIndex = 0;
-      double bestDiff = Double.MAX_VALUE;
-      for (int i = 0; i < FREQ_CHOICES.length; i++) {
-        double diff = Math.abs(FREQ_CHOICES[i].hz - hz);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIndex = i;
-        }
+    boolean ticking = simulator.isTicking();
+    clockToggle.setSelected(ticking);
+    clockToggle.setText(ticking ? "暂停时钟" : "运行时钟");
+    updateFrequencyLabel();
+  }
+
+  private void updateFrequencyLabel() {
+    if (simulator == null) return;
+    String target = formatFrequency(simulator.getTickFrequency());
+    if (simulator.isTicking()) {
+      String measured = tickCounter.getTickRate();
+      if (measured != null && !measured.isEmpty()) {
+        freqLabel.setText("设定: " + target + " · 实测: " + measured);
+      } else {
+        freqLabel.setText("设定: " + target + " · 实测: 统计中...");
       }
-      freqCombo.setSelectedIndex(bestIndex);
-    } finally {
-      syncingControls = false;
+    } else {
+      tickCounter.clear();
+      freqLabel.setText("设定: " + target + " · 已暂停");
     }
+  }
+
+  private static String formatFrequency(double hz) {
+    if (hz >= 1000.0) {
+      double khz = hz / 1000.0;
+      if (Math.abs(khz - Math.rint(khz)) < 0.05) {
+        return Math.round(khz) + " kHz";
+      }
+      return String.format(java.util.Locale.ROOT, "%.1f kHz", khz);
+    }
+    if (Math.abs(hz - Math.rint(hz)) < 0.01) {
+      return Math.round(hz) + " Hz";
+    }
+    return String.format(java.util.Locale.ROOT, "%.2f Hz", hz);
   }
 
   @Override
   public void dispose() {
+    disposed = true;
+    if (trailingRepaintTimer != null) {
+      trailingRepaintTimer.stop();
+    }
+    if (freqRefreshTimer != null) {
+      freqRefreshTimer.stop();
+    }
+    tickCounter.clear();
     if (simulator != null) {
       simulator.removeSimulatorListener(simListener);
     }
     if (virtualBoardModeActive.compareAndSet(true, false)) {
-      Canvas.exitVirtualBoardMode();
+      Canvas.exitVirtualBoardMode(project);
       if (project != null && project.getFrame() != null) {
         project.getFrame().getCanvas().repaint();
       }

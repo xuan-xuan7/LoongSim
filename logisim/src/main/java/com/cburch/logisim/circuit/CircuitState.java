@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 public class CircuitState implements InstanceData {
@@ -84,7 +85,9 @@ public class CircuitState implements InstanceData {
           markPointAsDirty(w.getEnd1());
         } else {
           if (base != null) base.checkComponentEnds(CircuitState.this, comp);
-          dirtyComponents.remove(comp);
+          synchronized (dirtyLock) {
+            dirtyComponents.remove(comp);
+          }
         }
       }
 
@@ -93,16 +96,21 @@ public class CircuitState implements InstanceData {
         substates.clear();
         wireData = null;
         for (Component c : componentData.keySet()) {
-          if (componentData.get(c) != null && componentData.get(c) instanceof ComponentDataGuiProvider)
-            ((ComponentDataGuiProvider)componentData.get(c)).destroy();
-          else if (componentData.get(c) instanceof CircuitState) {
-            ((CircuitState)componentData.get(c)).reset();
+          Object val = componentData.get(c);
+          if (val instanceof ComponentDataGuiProvider)
+            ((ComponentDataGuiProvider) val).destroy();
+          else if (val instanceof CircuitState) {
+            ((CircuitState) val).reset();
           }
         }
         componentData.clear();
         values.clear();
-        dirtyComponents.clear();
-        dirtyPoints.clear();
+        synchronized (dirtyLock) {
+          dirtyComponents.clear();
+          dirtyPoints.clear();
+        }
+        hasDirtyComponents = false;
+        hasDirtyPoints = false;
         causes.clear();
       }
 
@@ -174,14 +182,17 @@ public class CircuitState implements InstanceData {
   private CircuitState parentState = null; // parent in tree of CircuitStates
   private Component parentComp = null; // subcircuit component containing this
   // state
-  private HashSet<CircuitState> substates = new HashSet<CircuitState>();
+  private CopyOnWriteArraySet<CircuitState> substates = new CopyOnWriteArraySet<CircuitState>();
 
   private CircuitWires.State wireData = null;
-  private HashMap<Component, Object> componentData = new HashMap<Component, Object>();
-  private Map<Location, Value> values = new HashMap<Location, Value>();
-  private CopyOnWriteArraySet<Component> dirtyComponents = new CopyOnWriteArraySet<Component>();
-  private CopyOnWriteArraySet<Location> dirtyPoints = new CopyOnWriteArraySet<Location>();
-  HashMap<Location, SetData> causes = new HashMap<Location, SetData>();
+  private ConcurrentHashMap<Component, Object> componentData = new ConcurrentHashMap<Component, Object>();
+  private Map<Location, Value> values = new ConcurrentHashMap<Location, Value>();
+  private final Object dirtyLock = new Object();
+  private HashSet<Component> dirtyComponents = new HashSet<Component>();
+  private HashSet<Location> dirtyPoints = new HashSet<Location>();
+  private volatile boolean hasDirtyComponents = false;
+  private volatile boolean hasDirtyPoints = false;
+  ConcurrentHashMap<Location, SetData> causes = new ConcurrentHashMap<Location, SetData>();
 
   private static int lastId = 0;
   private int id = lastId++;
@@ -199,26 +210,25 @@ public class CircuitState implements InstanceData {
 
   public CircuitState cloneState() {
     CircuitState ret = new CircuitState(proj, circuit);
-    ret.copyFrom(this, new Propagator(ret));
+    ret.copyFrom(this, new Propagator(ret), null);
     ret.parentComp = null;
     ret.parentState = null;
     return ret;
   }
 
   public boolean containsKey(Location pt) {
-    return values.containsKey(pt);
+    return pt != null && values.containsKey(pt);
   }
 
-  private void copyFrom(CircuitState src, Propagator base) {
+  private void copyFrom(CircuitState src, Propagator base, CircuitState newParent) {
     this.base = base;
     this.parentComp = src.parentComp;
-    this.parentState = src.parentState;
+    this.parentState = newParent;
     HashMap<CircuitState, CircuitState> substateData = new HashMap<CircuitState, CircuitState>();
-    this.substates = new HashSet<CircuitState>();
+    this.substates = new CopyOnWriteArraySet<CircuitState>();
     for (CircuitState oldSub : src.substates) {
       CircuitState newSub = new CircuitState(src.proj, oldSub.circuit);
-      newSub.copyFrom(oldSub, base);
-      newSub.parentState = this;
+      newSub.copyFrom(oldSub, base, this);
       this.substates.add(newSub);
       substateData.put(oldSub, newSub);
     }
@@ -228,27 +238,33 @@ public class CircuitState implements InstanceData {
         Object newValue = substateData.get(oldValue);
         if (newValue != null) this.componentData.put(key, newValue);
         else this.componentData.remove(key);
-      } else {
+      } else if (oldValue != null) {
         Object newValue;
         if (oldValue instanceof ComponentState) {
           newValue = ((ComponentState) oldValue).clone();
         } else {
           newValue = oldValue;
         }
-        this.componentData.put(key, newValue);
+        if (newValue != null) this.componentData.put(key, newValue);
       }
     }
     for (Location key : src.causes.keySet()) {
       Propagator.SetData oldValue = src.causes.get(key);
-      Propagator.SetData newValue = oldValue.cloneFor(this);
-      this.causes.put(key, newValue);
+      if (oldValue != null) {
+        Propagator.SetData newValue = oldValue.cloneFor(this);
+        this.causes.put(key, newValue);
+      }
     }
     if (src.wireData != null) {
       this.wireData = (CircuitWires.State) src.wireData.clone();
     }
     this.values.putAll(src.values);
-    this.dirtyComponents.addAll(src.dirtyComponents);
-    this.dirtyPoints.addAll(src.dirtyPoints);
+    synchronized (src.dirtyLock) {
+      this.dirtyComponents.addAll(src.dirtyComponents);
+      this.dirtyPoints.addAll(src.dirtyPoints);
+    }
+    if (!this.dirtyComponents.isEmpty()) markDirtyComponentsUp();
+    if (!this.dirtyPoints.isEmpty()) markDirtyPointsUp();
   }
 
   public void drawOscillatingPoints(ComponentDrawContext context) {
@@ -264,12 +280,13 @@ public class CircuitState implements InstanceData {
 
   Value getComponentOutputAt(Location p) {
     // for CircuitWires - to get values, ignoring wires' contributions
+    if (p == null) return Value.UNKNOWN;
     Propagator.SetData cause_list = causes.get(p);
     return Propagator.computeValue(cause_list);
   }
 
   public Object getData(Component comp) {
-    return componentData.get(comp);
+    return comp == null ? null : componentData.get(comp);
   }
 
   public InstanceState getInstanceState(Component comp) {
@@ -315,6 +332,7 @@ public class CircuitState implements InstanceData {
   }
 
   public Value getValue(Location pt) {
+    if (pt == null) return Value.UNKNOWN;
     Value ret = values.get(pt);
     if (ret != null) return ret;
 
@@ -323,7 +341,7 @@ public class CircuitState implements InstanceData {
   }
 
   Value getValueByWire(Location p) {
-    return values.get(p);
+    return p == null ? null : values.get(p);
   }
 
   CircuitWires.State getWireData() {
@@ -340,91 +358,110 @@ public class CircuitState implements InstanceData {
   //
   // private methods
   //
+  private void markDirtyComponentsUp() {
+    for (CircuitState s = this; s != null && !s.hasDirtyComponents; s = s.parentState) {
+      s.hasDirtyComponents = true;
+    }
+  }
+
+  private void markDirtyPointsUp() {
+    for (CircuitState s = this; s != null && !s.hasDirtyPoints; s = s.parentState) {
+      s.hasDirtyPoints = true;
+    }
+  }
+
   private void markAllComponentsDirty() {
-    dirtyComponents.addAll(circuit.getNonWires());
+    synchronized (dirtyLock) {
+      dirtyComponents.addAll(circuit.getNonWires());
+    }
+    markDirtyComponentsUp();
   }
 
   public void markComponentAsDirty(Component comp) {
-    try {
+    if (comp == null) return;
+    synchronized (dirtyLock) {
       dirtyComponents.add(comp);
-    } catch (RuntimeException e) {
-      CopyOnWriteArraySet<Component> set = new CopyOnWriteArraySet<Component>();
-      set.add(comp);
-      dirtyComponents = set;
     }
+    markDirtyComponentsUp();
   }
 
   public void markComponentsDirty(Collection<Component> comps) {
-    dirtyComponents.addAll(comps);
+    if (comps == null || comps.isEmpty()) return;
+    synchronized (dirtyLock) {
+      dirtyComponents.addAll(comps);
+    }
+    markDirtyComponentsUp();
   }
 
   public void markPointAsDirty(Location pt) {
-    dirtyPoints.add(pt);
+    if (pt == null) return;
+    synchronized (dirtyLock) {
+      dirtyPoints.add(pt);
+    }
+    markDirtyPointsUp();
   }
 
   void processDirtyComponents() {
-    if (!dirtyComponents.isEmpty()) {
-      // This seeming wasted copy is to avoid ConcurrentModifications
-      // if we used an iterator instead.
-      Object[] toProcess;
-      RuntimeException firstException = null;
-      for (int tries = 4; true; tries--) {
-        try {
-          toProcess = dirtyComponents.toArray();
-          break;
-        } catch (RuntimeException e) {
-          if (firstException == null) firstException = e;
-          if (tries == 0) {
-            toProcess = new Object[0];
-            dirtyComponents = new CopyOnWriteArraySet<Component>();
-            throw firstException;
-          }
-        }
+    if (!hasDirtyComponents) return;
+    hasDirtyComponents = false;
+    HashSet<Component> toProcess;
+    synchronized (dirtyLock) {
+      if (dirtyComponents.isEmpty()) {
+        toProcess = null;
+      } else {
+        toProcess = dirtyComponents;
+        dirtyComponents = new HashSet<Component>(Math.max(16, toProcess.size()));
       }
-      dirtyComponents.clear();
-      for (Object compObj : toProcess) {
-        if (compObj instanceof Component) {
-          Component comp = (Component) compObj;
-          comp.propagate(this);
-          if (comp.getFactory() instanceof Pin && parentState != null) {
-            // should be propagated in superstate
-            parentComp.propagate(parentState);
-          }
+    }
+    if (toProcess != null) {
+      for (Component comp : toProcess) {
+        comp.propagate(this);
+        if (comp.getFactory() instanceof Pin && parentState != null) {
+          // should be propagated in superstate
+          parentComp.propagate(parentState);
         }
       }
     }
 
-    CircuitState[] subs = new CircuitState[substates.size()];
-    for (CircuitState substate : substates.toArray(subs)) {
-      substate.processDirtyComponents();
+    for (CircuitState substate : substates) {
+      if (substate != null) substate.processDirtyComponents();
     }
   }
 
   void processDirtyPoints() {
-    HashSet<Location> dirty = new HashSet<Location>(dirtyPoints);
-    dirtyPoints.clear();
-    if (circuit.wires.isMapVoided()) {
-      for (int i = 3; i >= 0; i--) {
-        try {
-          dirty.addAll(circuit.wires.points.getSplitLocations());
-          break;
-        } catch (ConcurrentModificationException e) {
-          // try again...
-          try {
-            Thread.sleep(1);
-          } catch (InterruptedException e2) {
-          }
-          if (i == 0) e.printStackTrace();
+    boolean mapVoided = circuit.wires.isMapVoided();
+    if (hasDirtyPoints || mapVoided) {
+      hasDirtyPoints = false;
+      HashSet<Location> dirty;
+      synchronized (dirtyLock) {
+        if (dirtyPoints.isEmpty()) {
+          dirty = new HashSet<Location>();
+        } else {
+          dirty = dirtyPoints;
+          dirtyPoints = new HashSet<Location>(Math.max(16, dirty.size()));
         }
       }
-    }
-    if (!dirty.isEmpty()) {
-      circuit.wires.propagate(this, dirty);
+      if (mapVoided) {
+        for (int i = 3; i >= 0; i--) {
+          try {
+            dirty.addAll(circuit.wires.points.getSplitLocations());
+            break;
+          } catch (ConcurrentModificationException e) {
+            // try again...
+            try {
+              Thread.sleep(1);
+            } catch (InterruptedException e2) {
+            }
+            if (i == 0) e.printStackTrace();
+          }
+        }
+      }
+      if (!dirty.isEmpty()) {
+        circuit.wires.propagate(this, dirty);
+      }
     }
 
-    CircuitState[] subs = new CircuitState[substates.size()];
-    for (CircuitState substate : substates.toArray(subs)) {
-      /* TODO: Analyze why this bug happens, e.g. a substate that is null! */
+    for (CircuitState substate : substates) {
       if (substate != null) substate.processDirtyPoints();
     }
   }
@@ -436,18 +473,22 @@ public class CircuitState implements InstanceData {
       if (comp.getFactory() instanceof Ram) {
         Ram ram = (Ram) comp.getFactory();
         boolean remove = ram.reset(this, Instance.getInstanceFor(comp));
-        if (remove) componentData.put(comp, null);
+        if (remove) it.remove();
       } else if (!(comp.getFactory() instanceof SubcircuitFactory)) {
-        if (componentData.get(comp) instanceof ComponentDataGuiProvider)
-          ((ComponentDataGuiProvider)componentData.get(comp)).destroy();
-    /*  it.remove(); ktt1: clear out the state instead of removing the key to prevent concurrent
-        modification error */
-        componentData.put(comp, null); 
+        Object val = componentData.get(comp);
+        if (val instanceof ComponentDataGuiProvider) {
+          ((ComponentDataGuiProvider) val).destroy();
+        }
+        it.remove();
       }
     }
     values.clear();
-    dirtyComponents.clear();
-    dirtyPoints.clear();
+    synchronized (dirtyLock) {
+      dirtyComponents.clear();
+      dirtyPoints.clear();
+    }
+    hasDirtyComponents = false;
+    hasDirtyPoints = false;
     causes.clear();
     markAllComponentsDirty();
 
@@ -457,22 +498,23 @@ public class CircuitState implements InstanceData {
   }
 
   public void setData(Component comp, Object data) {
-    if (data instanceof CircuitState) {
-      CircuitState oldState = (CircuitState) componentData.get(comp);
-      CircuitState newState = (CircuitState) data;
-      if (oldState != newState) {
-        // There's something new going on with this subcircuit.
-        // Maybe the subcircuit is new, or perhaps it's being
-        // removed.
-        if (oldState != null && oldState.parentComp == comp) {
-          // it looks like it's being removed
+    if (comp == null) return;
+    Object existing = componentData.get(comp);
+    if (existing != data) {
+      if (existing instanceof CircuitState) {
+        CircuitState oldState = (CircuitState) existing;
+        if (oldState.parentComp == comp) {
           substates.remove(oldState);
           oldState.parentState = null;
           oldState.parentComp = null;
           oldState.reset();
         }
-        if (newState != null && newState.parentState != this) {
-          // this is the first time I've heard about this CircuitState
+      } else if (existing instanceof ComponentDataGuiProvider) {
+        ((ComponentDataGuiProvider) existing).destroy();
+      }
+      if (data instanceof CircuitState) {
+        CircuitState newState = (CircuitState) data;
+        if (newState.parentState != this) {
           substates.add(newState);
           newState.base = this.base;
           newState.parentState = this;
@@ -480,11 +522,12 @@ public class CircuitState implements InstanceData {
           newState.markAllComponentsDirty();
         }
       }
-    } else {
-      if (componentData.get(comp)!= null && componentData.get(comp) instanceof ComponentDataGuiProvider)
-        ((ComponentDataGuiProvider)componentData.get(comp)).destroy();
     }
-    componentData.put(comp, data);
+    if (data == null) {
+      componentData.remove(comp);
+    } else {
+      componentData.put(comp, data);
+    }
   }
 
   public void setValue(Location pt, Value val, Component cause, int delay) {
@@ -493,8 +536,9 @@ public class CircuitState implements InstanceData {
 
   void setValueByWire(Location p, Value v) {
     // for CircuitWires - to set value at point
+    if (p == null) return;
     boolean changed;
-    if (v == Value.NIL) {
+    if (v == null || v == Value.NIL) {
       Object old = values.remove(p);
       changed = (old != null && old != Value.NIL);
     } else {
@@ -526,9 +570,8 @@ public class CircuitState implements InstanceData {
       ret |= Clock.tick(this, ticks, clock);
     }
 
-    CircuitState[] subs = new CircuitState[substates.size()];
-    for (CircuitState substate : substates.toArray(subs)) {
-      ret |= substate.tick(ticks);
+    for (CircuitState substate : substates) {
+      if (substate != null) ret |= substate.tick(ticks);
     }
     return ret;
   }

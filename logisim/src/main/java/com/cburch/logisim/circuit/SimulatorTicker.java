@@ -32,8 +32,7 @@ import com.cburch.logisim.util.UniquelyNamedThread;
 
 class SimulatorTicker extends UniquelyNamedThread {
   private Simulator.PropagationManager manager;
-  private int ticksPerTickPhase;
-  private int millisPerTickPhase;
+  private double tickFrequency;
 
   private boolean shouldTick;
   private int ticksPending;
@@ -42,8 +41,7 @@ class SimulatorTicker extends UniquelyNamedThread {
   public SimulatorTicker(Simulator.PropagationManager manager) {
     super("SimulationTicker");
     this.manager = manager;
-    ticksPerTickPhase = 1;
-    millisPerTickPhase = 1000;
+    tickFrequency = 1.0;
     shouldTick = false;
     ticksPending = 0;
     complete = false;
@@ -54,20 +52,20 @@ class SimulatorTicker extends UniquelyNamedThread {
     long lastTickNanos = System.nanoTime();
     while (true) {
       boolean curShouldTick;
-      int millis;
-      int ticks;
+      double curFreq;
+      int curTicksPending;
       boolean wokeFromIdle = false;
       try {
         synchronized (this) {
           curShouldTick = shouldTick;
-          millis = millisPerTickPhase;
-          ticks = ticksPerTickPhase;
-          while (!curShouldTick && ticksPending == 0 && !complete) {
+          curFreq = tickFrequency;
+          curTicksPending = ticksPending;
+          while (!(curShouldTick && curFreq > 0) && curTicksPending == 0 && !complete) {
             wokeFromIdle = true;
             wait();
             curShouldTick = shouldTick;
-            millis = millisPerTickPhase;
-            ticks = ticksPerTickPhase;
+            curFreq = tickFrequency;
+            curTicksPending = ticksPending;
           }
         }
       } catch (InterruptedException e) {
@@ -79,43 +77,54 @@ class SimulatorTicker extends UniquelyNamedThread {
         lastTickNanos = System.nanoTime();
       }
 
-      double periodNanos = (Math.max(1, millis) * 1_000_000.0) / Math.max(1, ticks);
-      int toTick = 0;
-      long now = System.nanoTime();
-      if (curShouldTick) {
-        long elapsed = now - lastTickNanos;
-        if (elapsed >= periodNanos) {
-          int due = (int) Math.min(16, Math.floor(elapsed / periodNanos));
-          toTick = Math.max(1, due);
-          if (elapsed > 200_000_000L) {
-            lastTickNanos = now;
-          } else {
-            lastTickNanos += (long) (toTick * periodNanos);
-          }
+      if (!curShouldTick && curTicksPending > 0) {
+        int toTick = Math.min(curTicksPending, 64);
+        manager.requestManualTicks(toTick);
+        synchronized (this) {
+          if (ticksPending > toTick) ticksPending -= toTick;
+          else ticksPending = 0;
         }
-      } else {
-        toTick = ticksPending;
-        lastTickNanos = now;
+        lastTickNanos = System.nanoTime();
+        continue;
       }
 
-      if (toTick > 0) {
-        for (int i = 0; i < toTick; i++) {
-          manager.requestTick();
+      if (!(curShouldTick && curFreq > 0)) {
+        continue;
+      }
+
+      double periodNanos = 1_000_000_000.0 / curFreq;
+      long now = System.nanoTime();
+      long elapsed = now - lastTickNanos;
+      if (elapsed >= periodNanos) {
+        int due = (int) Math.min(256, Math.floor(elapsed / periodNanos));
+        int toTick = Math.max(1, due);
+        if (elapsed > 200_000_000L) {
+          lastTickNanos = now;
+        } else {
+          lastTickNanos += (long) (toTick * periodNanos);
         }
+        manager.requestTicks(toTick);
         synchronized (this) {
           if (ticksPending > toTick) ticksPending -= toTick;
           else ticksPending = 0;
         }
       }
 
-      try {
-        long nextTickNanos = lastTickNanos + (long) Math.ceil(periodNanos);
-        long waitNanos = nextTickNanos - System.nanoTime();
-        long waitMillis = waitNanos / 1_000_000L;
-        if (waitMillis < 1) waitMillis = 1;
-        if (waitMillis > 100) waitMillis = 100;
-        Thread.sleep(waitMillis);
-      } catch (InterruptedException e) {
+      long nextTickNanos = lastTickNanos + (long) Math.ceil(periodNanos);
+      long waitNanos = nextTickNanos - System.nanoTime();
+      if (waitNanos > 0) {
+        long waitMillis = Math.min(100L, Math.max(1L, waitNanos / 1_000_000L));
+        try {
+          Thread.sleep(waitMillis);
+        } catch (InterruptedException e) {
+        }
+      } else if (manager.getTicksRequested() >= 64) {
+        try {
+          Thread.sleep(1);
+        } catch (InterruptedException e) {
+        }
+      } else {
+        Thread.yield();
       }
     }
   }
@@ -125,9 +134,13 @@ class SimulatorTicker extends UniquelyNamedThread {
     if (shouldTick) notifyAll();
   }
 
+  public synchronized void setTickFrequency(double freq) {
+    tickFrequency = freq;
+    notifyAll();
+  }
+
   public synchronized void setTickFrequency(int millis, int ticks) {
-    millisPerTickPhase = millis;
-    ticksPerTickPhase = ticks;
+    setTickFrequency((1000.0 * Math.max(1, ticks)) / Math.max(1, millis));
   }
 
   public synchronized void shutDown() {

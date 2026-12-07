@@ -3,6 +3,7 @@ package com.cburch.logisim.fpga.loongsim;
 import com.cburch.logisim.circuit.Circuit;
 import com.cburch.logisim.circuit.CircuitState;
 import com.cburch.logisim.circuit.Simulator;
+import com.cburch.logisim.circuit.SubcircuitFactory;
 import com.cburch.logisim.comp.Component;
 import com.cburch.logisim.data.Value;
 import com.cburch.logisim.fpga.data.ComponentMapInformationContainer;
@@ -22,6 +23,7 @@ import com.cburch.logisim.std.io.SevenSegment;
 import com.cburch.logisim.std.wiring.Pin;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,11 +39,13 @@ public final class VirtualBoardModel {
     final Component component;
     final int bitIndex;
     final String label;
+    final List<String> subcircuitPath;
 
-    SignalBit(Component component, int bitIndex, String label) {
+    SignalBit(Component component, int bitIndex, String label, List<String> subcircuitPath) {
       this.component = component;
       this.bitIndex = bitIndex;
       this.label = label;
+      this.subcircuitPath = subcircuitPath == null ? Collections.emptyList() : subcircuitPath;
     }
   }
 
@@ -50,12 +54,14 @@ public final class VirtualBoardModel {
     final SignalBit[] segmentBits = new SignalBit[7];
     final SignalBit[] hexBits = new SignalBit[4];
     Component hexDigitComponent;
+    List<String> hexDigitPath = Collections.emptyList();
 
     DisplayBinding(boolean hexMode) {
       this.hexMode = hexMode;
     }
   }
 
+  private final Circuit circuit;
   private final CircuitState circuitState;
   private final Simulator simulator;
   private final FpgaTargetPlatform platform;
@@ -67,6 +73,7 @@ public final class VirtualBoardModel {
   public VirtualBoardModel(Circuit circuit, CircuitState circuitState, Simulator simulator,
       List<FpgaPort> ports, Map<String, String> mappings, FpgaTargetPlatform platform)
       throws IOException {
+    this.circuit = Objects.requireNonNull(circuit, "circuit");
     this.circuitState = Objects.requireNonNull(circuitState, "circuitState");
     this.simulator = simulator;
     this.platform = platform == null ? FpgaTargetPlatform.LOONGSON_BOX : platform;
@@ -159,7 +166,8 @@ public final class VirtualBoardModel {
     DisplayBinding binding = displays.get(digitIndex);
     if (binding == null) return result;
     if (binding.hexDigitComponent != null) {
-      InstanceState state = circuitState.getInstanceState(binding.hexDigitComponent);
+      CircuitState targetState = resolveState(binding.hexDigitPath);
+      InstanceState state = targetState.getInstanceState(binding.hexDigitComponent);
       Value val = state.getPortValue(0);
       if (val != null && val.isFullyDefined()) {
         int pattern = HexDigit.getSegmentPattern((int) val.toLongValue());
@@ -228,6 +236,7 @@ public final class VirtualBoardModel {
       SignalBit sig = resolveSignalBit(target, offset, topPins, outputBubbles);
       if (sig != null && sig.component.getFactory() instanceof HexDigit) {
         binding.hexDigitComponent = sig.component;
+        binding.hexDigitPath = sig.subcircuitPath;
         labels.put("digit[" + pos + "]", target.getDisplayName());
         return;
       }
@@ -252,12 +261,47 @@ public final class VirtualBoardModel {
     if (pin == null) return null;
     String bitLabel = target.getBitLabels().get(absBit);
     if (bitLabel == null || bitLabel.isEmpty()) bitLabel = target.getDisplayName();
-    return new SignalBit(pin, absBit, bitLabel);
+    return new SignalBit(pin, absBit, bitLabel, Collections.emptyList());
+  }
+
+  private CircuitState resolveState(List<String> subcircuitPath) {
+    CircuitState base = circuitState;
+    if (simulator != null) {
+      CircuitState live = simulator.getCircuitState();
+      if (live != null && live.getCircuit() == circuit) {
+        base = live;
+      }
+    }
+    if (subcircuitPath == null || subcircuitPath.isEmpty()) {
+      return base;
+    }
+    CircuitState cur = base;
+    for (String seg : subcircuitPath) {
+      if (cur == null) break;
+      Component match = null;
+      for (Component comp : cur.getCircuit().getNonWires()) {
+        if (comp.getFactory() instanceof SubcircuitFactory) {
+          String raw = comp.getAttributeSet().containsAttribute(StdAttr.LABEL)
+              ? comp.getAttributeSet().getValue(StdAttr.LABEL) : "";
+          String corrected = CorrectLabel.getCorrectLabel(raw == null ? "" : raw);
+          if (seg.equals(corrected)) {
+            match = comp;
+            break;
+          }
+        }
+      }
+      if (match == null) {
+        return cur;
+      }
+      cur = ((SubcircuitFactory) match.getFactory()).getSubstate(cur, match);
+    }
+    return cur != null ? cur : base;
   }
 
   private Value readBit(SignalBit sig) {
     Component comp = sig.component;
-    InstanceState state = circuitState.getInstanceState(comp);
+    CircuitState targetState = resolveState(sig.subcircuitPath);
+    InstanceState state = targetState.getInstanceState(comp);
     if (comp.getFactory() instanceof Pin) {
       Pin pinFactory = (Pin) comp.getFactory();
       Value v = pinFactory.getValue(state);
@@ -281,7 +325,8 @@ public final class VirtualBoardModel {
 
   private void writeInputBit(SignalBit sig, boolean high) {
     Component comp = sig.component;
-    InstanceState state = circuitState.getInstanceState(comp);
+    CircuitState targetState = resolveState(sig.subcircuitPath);
+    InstanceState state = targetState.getInstanceState(comp);
     if (comp.getFactory() instanceof Pin) {
       Pin pinFactory = (Pin) comp.getFactory();
       Value cur = pinFactory.getValue(state);
@@ -294,17 +339,17 @@ public final class VirtualBoardModel {
       }
       pinFactory.setValue(state, Value.create(bits));
       state.fireInvalidated();
-      circuitState.markComponentAsDirty(comp);
+      targetState.markComponentAsDirty(comp);
     } else if (comp.getFactory() instanceof Button) {
       Value val = high ? Value.TRUE : Value.FALSE;
       InstanceDataSingleton data = (InstanceDataSingleton) state.getData();
       if (data == null) state.setData(new InstanceDataSingleton(val));
       else data.setValue(val);
       state.fireInvalidated();
-      circuitState.markComponentAsDirty(comp);
+      targetState.markComponentAsDirty(comp);
     } else if (comp.getFactory() instanceof DipSwitch) {
       DipSwitch.setBit(state, sig.bitIndex, high);
-      circuitState.markComponentAsDirty(comp);
+      targetState.markComponentAsDirty(comp);
     }
     if (simulator != null) {
       simulator.requestPropagate();
@@ -337,16 +382,19 @@ public final class VirtualBoardModel {
       String raw = comp.getAttributeSet().containsAttribute(StdAttr.LABEL)
           ? comp.getAttributeSet().getValue(StdAttr.LABEL) : "";
       String baseLabel = raw.isEmpty() ? comp.getFactory().getDisplayName() : raw;
+      List<String> path = entry.getKey().size() <= 1
+          ? Collections.emptyList()
+          : Collections.unmodifiableList(new ArrayList<>(entry.getKey().subList(0, entry.getKey().size() - 1)));
       if (ids.GetInputStartIndex() >= 0) {
         for (int i = 0; i < info.GetNrOfInports(); i++) {
           String lbl = info.GetNrOfInports() == 1 ? baseLabel : baseLabel + "[" + info.GetInportLabel(i) + "]";
-          inputBubbles.put(ids.GetInputStartIndex() + i, new SignalBit(comp, i, lbl));
+          inputBubbles.put(ids.GetInputStartIndex() + i, new SignalBit(comp, i, lbl, path));
         }
       }
       if (ids.GetOutputStartIndex() >= 0) {
         for (int i = 0; i < info.GetNrOfOutports(); i++) {
           String lbl = info.GetNrOfOutports() == 1 ? baseLabel : baseLabel + "[" + info.GetOutportLabel(i) + "]";
-          outputBubbles.put(ids.GetOutputStartIndex() + i, new SignalBit(comp, i, lbl));
+          outputBubbles.put(ids.GetOutputStartIndex() + i, new SignalBit(comp, i, lbl, path));
         }
       }
     }

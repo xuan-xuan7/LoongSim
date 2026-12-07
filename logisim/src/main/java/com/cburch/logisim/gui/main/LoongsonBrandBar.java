@@ -32,6 +32,13 @@ final class LoongsonBrandBar extends JPanel {
   private static final Color RED = new Color(218, 30, 42);
   private FpgaWorkbench workbench;
 
+  void disposeWorkbench() {
+    if (workbench != null) {
+      workbench.dispose();
+      workbench = null;
+    }
+  }
+
   private static final class HiDpiLogoComponent extends JComponent {
     private static final long serialVersionUID = 1L;
     private final BufferedImage source;

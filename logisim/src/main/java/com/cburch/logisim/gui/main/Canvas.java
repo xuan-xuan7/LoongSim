@@ -496,7 +496,7 @@ public class Canvas extends JPanel
 
     @Override
     public void propagationCompleted(SimulatorEvent e) {
-      if (VIRTUAL_BOARD_OPEN_COUNT.get() > 0) {
+      if (isVirtualBoardOpenForProject()) {
         return;
       }
       paintThread.requestRepaint();
@@ -512,10 +512,12 @@ public class Canvas extends JPanel
 
     @Override
     public void tickCompleted(SimulatorEvent e) {
-      if (VIRTUAL_BOARD_OPEN_COUNT.get() > 0) {
+      if (isVirtualBoardOpenForProject()) {
         return;
       }
-      waitForRepaintDone();
+      if (e.getSource().getTickFrequency() <= 32.0) {
+        waitForRepaintDone();
+      }
     }
   }
 
@@ -831,15 +833,39 @@ public class Canvas extends JPanel
 
   private volatile boolean paintDirty = false; // only for within paintComponent
 
-  private static final java.util.concurrent.atomic.AtomicInteger VIRTUAL_BOARD_OPEN_COUNT =
-      new java.util.concurrent.atomic.AtomicInteger(0);
+  private static final java.util.Map<Project, java.util.concurrent.atomic.AtomicInteger>
+      VIRTUAL_BOARD_COUNTS =
+          java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-  public static void enterVirtualBoardMode() {
-    VIRTUAL_BOARD_OPEN_COUNT.incrementAndGet();
+  public static void enterVirtualBoardMode(Project proj) {
+    if (proj == null) return;
+    synchronized (VIRTUAL_BOARD_COUNTS) {
+      VIRTUAL_BOARD_COUNTS
+          .computeIfAbsent(proj, k -> new java.util.concurrent.atomic.AtomicInteger(0))
+          .incrementAndGet();
+    }
   }
 
-  public static void exitVirtualBoardMode() {
-    VIRTUAL_BOARD_OPEN_COUNT.updateAndGet(v -> Math.max(0, v - 1));
+  public static void exitVirtualBoardMode(Project proj) {
+    if (proj == null) return;
+    synchronized (VIRTUAL_BOARD_COUNTS) {
+      java.util.concurrent.atomic.AtomicInteger count = VIRTUAL_BOARD_COUNTS.get(proj);
+      if (count != null && count.decrementAndGet() <= 0) {
+        VIRTUAL_BOARD_COUNTS.remove(proj);
+      }
+    }
+  }
+
+  static boolean isVirtualBoardModeActive(Project proj) {
+    if (proj == null) return false;
+    synchronized (VIRTUAL_BOARD_COUNTS) {
+      java.util.concurrent.atomic.AtomicInteger count = VIRTUAL_BOARD_COUNTS.get(proj);
+      return count != null && count.get() > 0;
+    }
+  }
+
+  private boolean isVirtualBoardOpenForProject() {
+    return isVirtualBoardModeActive(proj);
   }
 
   private volatile boolean inPaint = false; // only for within paintComponent

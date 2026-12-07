@@ -7,6 +7,7 @@ import com.cburch.logisim.file.Loader;
 import com.cburch.logisim.file.LogisimFile;
 import com.cburch.logisim.gui.chronogram.chronogui.ChronoFrame;
 import com.cburch.logisim.gui.log.LogFrame;
+import com.cburch.logisim.gui.log.LogPanel;
 import com.cburch.logisim.proj.Project;
 import com.cburch.logisim.util.LocaleManager;
 import java.awt.GraphicsEnvironment;
@@ -62,6 +63,10 @@ public class ChronoModelEventHandlerTest {
       lf.getModel().propagationCompleted();
       assertTrue("Expected waveform width to grow after clock edges",
           cf.getRightPanel().getSignalWidth() > initialWidth);
+      LogPanel reopenedTable = lf.createTablePanel();
+      assertTrue("Expected reopened TablePanel to include existing rows",
+          reopenedTable.getPreferredSize().height > 60);
+      reopenedTable.modelChanged(lf.getModel(), null);
       cf.dispose();
       lf.dispose();
     } finally {

@@ -82,6 +82,7 @@ final class FpgaWorkbench extends JFrame {
   };
   private java.nio.file.Path lastProjectDirectory;
   private String lastTopModule;
+  private Circuit lastMappedCircuit;
   private String lastBitstreamName = "design.bit";
   private java.util.List<FpgaPort> lastPorts;
   private java.util.Map<String, String> lastMappings;
@@ -439,6 +440,7 @@ final class FpgaWorkbench extends JFrame {
           ensureDesignCurrent();
           lastPorts = result.getPorts();
           lastMappings = new java.util.LinkedHashMap<>(mappings);
+          lastMappedCircuit = sourceProject == null ? null : sourceProject.getCurrentCircuit();
           mappingStatus.setText("已映射");
           yosysStatus.setText("等待生成位流");
           implementationStatus.setText("等待生成位流");
@@ -543,6 +545,7 @@ final class FpgaWorkbench extends JFrame {
       lastTopModule = null;
       lastPorts = null;
       lastMappings = null;
+      lastMappedCircuit = null;
       closeVirtualBoard();
       mappingStatus.setText("未映射");
       yosysStatus.setText("等待端口映射");
@@ -622,6 +625,7 @@ final class FpgaWorkbench extends JFrame {
       bitstreamComplete = false;
       lastPorts = null;
       lastMappings = null;
+      lastMappedCircuit = null;
       closeVirtualBoard();
       mappingStatus.setText("需重新映射");
       yosysStatus.setText("等待端口映射");
@@ -638,11 +642,26 @@ final class FpgaWorkbench extends JFrame {
       return;
     }
     Circuit circuit = sourceProject.getCurrentCircuit();
+    com.cburch.logisim.circuit.CircuitState targetState = sourceProject.getCircuitState();
+    com.cburch.logisim.circuit.CircuitState rootState = targetState;
+    while (rootState != null && rootState.getParentState() != null) {
+      rootState = rootState.getParentState();
+    }
+    if (rootState != null && (lastMappedCircuit == null || rootState.getCircuit() == lastMappedCircuit)) {
+      targetState = rootState;
+      if (rootState.getCircuit() != null) {
+        circuit = rootState.getCircuit();
+      }
+      if (sourceProject.getSimulator() != null
+          && sourceProject.getSimulator().getCircuitState() != rootState) {
+        sourceProject.getSimulator().setCircuitState(rootState);
+      }
+    }
     if (circuit == null) return;
     try {
       closeVirtualBoard();
       VirtualBoardModel model = new VirtualBoardModel(
-          circuit, sourceProject.getCircuitState(), sourceProject.getSimulator(),
+          circuit, targetState, sourceProject.getSimulator(),
           lastPorts, lastMappings, selectedPlatform());
       virtualBoardFrame = new VirtualBoardFrame(this, sourceProject, model);
       virtualBoardFrame.setVisible(true);

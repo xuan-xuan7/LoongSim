@@ -32,9 +32,10 @@ public final class ProjectAutosave {
 
   public static File getAutosaveFile(File mainFile) {
     if (mainFile == null) return null;
-    File parent = mainFile.getParentFile();
+    File abs = mainFile.getAbsoluteFile();
+    File parent = abs.getParentFile();
     if (parent == null) return null;
-    return new File(parent, "." + mainFile.getName() + ".autosave.circ");
+    return new File(parent, "." + abs.getName() + ".autosave.circ");
   }
 
   public static boolean writeAutosave(Project proj) {

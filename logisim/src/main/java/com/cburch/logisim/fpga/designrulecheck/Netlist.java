@@ -910,7 +910,8 @@ public class Netlist implements CircuitListener {
             MyComplexSplitters.listIterator(MyComplexSplitters.indexOf(ThisSplitter) + 1);
         while (SearchIterator.hasNext() && !FoundDuplicate) {
           Component SearchSplitter = SearchIterator.next();
-          if (SearchSplitter.getLocation().equals(ThisSplitter.getLocation())) {
+          if (SearchSplitter.getLocation().equals(ThisSplitter.getLocation())
+              && SearchSplitter.getEnds().size() == ThisSplitter.getEnds().size()) {
             FoundDuplicate = true;
             for (int i = 0; i < SearchSplitter.getEnds().size(); i++) {
               if (!SearchSplitter.getEnd(i)
@@ -1108,7 +1109,10 @@ public class Netlist implements CircuitListener {
         int ConnectedNet = Connections.get(i - 1);
         if (ConnectedNet >= 0) {
           /* Has this end a connection to the root bus? */
-          connectedUnknownEnds |= sattrs.isNoConnect(i);
+          if (sattrs.isNoConnect(i)) {
+            connectedUnknownEnds = true;
+            continue;
+          }
           /* There is a net connected to this splitter's end point */
           if (!MyNets.get(ConnectedNet).setParent(MyNets.get(RootNet))) {
             MyNets.get(ConnectedNet).ForceRootNet();
@@ -1252,12 +1256,18 @@ public class Netlist implements CircuitListener {
                     IndexBits.add(b);
                   }
                 }
+                if (bit < 0 || bit >= IndexBits.size()) {
+                  continue;
+                }
                 byte ConnectedBusIndex = IndexBits.get(bit);
                 /* Figure out the rootbusid and rootbusindex */
                 Net Rootbus = MyNets.get(ConnectedBus);
-                while (!Rootbus.IsRootNet()) {
+                while (!Rootbus.IsRootNet() && ConnectedBusIndex >= 0) {
                   ConnectedBusIndex = Rootbus.getBit(ConnectedBusIndex);
                   Rootbus = Rootbus.getParent();
+                }
+                if (ConnectedBusIndex < 0) {
+                  continue;
                 }
                 ConnectionPoint SolderPoint = new ConnectionPoint(comp);
                 SolderPoint.SetParrentNet(Rootbus, ConnectedBusIndex);

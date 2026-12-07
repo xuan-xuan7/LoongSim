@@ -597,16 +597,22 @@ public class AddTool extends Tool implements PropertyChangeListener {
 
             if (circ.hasConflict(c)) {
               canvas.setErrorMessage(S.getter("exclusiveError"));
+              setState(canvas, SHOW_GHOST);
+              MatrixPlace = false;
               return;
             }
             if (circ.hasDuplicateAtLocation(c)) {
               canvas.setErrorMessage(StringUtil.constantGetter("该位置已存在相同元件，无法重叠放置"));
+              setState(canvas, SHOW_GHOST);
+              MatrixPlace = false;
               return;
             }
 
             Bounds bds = c.getBounds(g);
             if (bds.getX() < 0 || bds.getY() < 0) {
               canvas.setErrorMessage(S.getter("negativeCoordError"));
+              setState(canvas, SHOW_GHOST);
+              MatrixPlace = false;
               return;
             }
 

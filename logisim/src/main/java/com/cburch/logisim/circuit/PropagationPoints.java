@@ -66,7 +66,7 @@ class PropagationPoints {
     this.data = new HashSet<Entry>();
   }
 
-  void add(CircuitState state, Location loc) {
+  synchronized void add(CircuitState state, Location loc) {
     data.add(new Entry(state, loc));
   }
 
@@ -78,11 +78,11 @@ class PropagationPoints {
     }
   }
 
-  void clear() {
+  synchronized void clear() {
     data.clear();
   }
 
-  void draw(ComponentDrawContext context) {
+  synchronized void draw(ComponentDrawContext context) {
     if (data.isEmpty()) return;
 
     CircuitState state = context.getCircuitState();

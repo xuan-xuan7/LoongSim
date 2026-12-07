@@ -1,14 +1,18 @@
 package com.cburch.logisim.proj;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.cburch.logisim.circuit.Circuit;
 import com.cburch.logisim.circuit.CircuitMutation;
 import com.cburch.logisim.comp.Component;
+import com.cburch.logisim.data.AttributeSet;
+import com.cburch.logisim.data.Direction;
 import com.cburch.logisim.data.Location;
 import com.cburch.logisim.file.Loader;
 import com.cburch.logisim.file.LogisimFile;
+import com.cburch.logisim.instance.StdAttr;
 import com.cburch.logisim.std.gates.Gates;
 import com.cburch.logisim.std.wiring.Pin;
 import com.cburch.logisim.std.wiring.Tunnel;
@@ -83,5 +87,45 @@ public class ProjectAutosaveAndOverlapTest {
 
     mainFile.delete();
     tempDir.delete();
+  }
+
+  @Test
+  public void autosaveWorksForRelativeFilePath() {
+    File relative = new File("relative_test.circ");
+    File autosave = ProjectAutosave.getAutosaveFile(relative);
+    assertNotNull(autosave);
+    assertTrue(autosave.getName().equals(".relative_test.circ.autosave.circ"));
+  }
+
+  @Test
+  public void oppositeFacingTunnelsAtSameLocationAreAllowedWhileIdenticalBoundsBlocked() {
+    LogisimFile file = LogisimFile.createNew(new Loader(null), null);
+    Project proj = new Project(file);
+    try {
+      Circuit circuit = file.getMainCircuit();
+      AttributeSet eastAttrs = Tunnel.FACTORY.createAttributeSet();
+      eastAttrs.setValue(StdAttr.FACING, Direction.EAST);
+      eastAttrs.setValue(StdAttr.LABEL, "A");
+      Component eastTunnel = Tunnel.FACTORY.createComponent(Location.create(100, 100), eastAttrs);
+
+      CircuitMutation mut = new CircuitMutation(circuit);
+      mut.add(eastTunnel);
+      proj.doAction(mut.toAction(null));
+
+      AttributeSet westAttrs = Tunnel.FACTORY.createAttributeSet();
+      westAttrs.setValue(StdAttr.FACING, Direction.WEST);
+      westAttrs.setValue(StdAttr.LABEL, "B");
+      Component westTunnel = Tunnel.FACTORY.createComponent(Location.create(100, 100), westAttrs);
+
+      AttributeSet sameAttrs = Tunnel.FACTORY.createAttributeSet();
+      sameAttrs.setValue(StdAttr.FACING, Direction.EAST);
+      sameAttrs.setValue(StdAttr.LABEL, "C");
+      Component sameTunnel = Tunnel.FACTORY.createComponent(Location.create(100, 100), sameAttrs);
+
+      assertFalse(circuit.hasDuplicateAtLocation(westTunnel));
+      assertTrue(circuit.hasDuplicateAtLocation(sameTunnel));
+    } finally {
+      proj.getSimulator().shutDown();
+    }
   }
 }

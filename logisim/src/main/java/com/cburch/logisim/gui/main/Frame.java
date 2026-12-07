@@ -146,6 +146,8 @@ public class Frame extends LFrame implements LocaleListener {
       int action = event.getAction();
 
       if (action == ProjectEvent.ACTION_SET_FILE) {
+        circuitViewStates.clear();
+        lastViewedCircuit = null;
         computeTitle();
         proj.setTool(proj.getOptions().getToolbarData().getFirstTool());
         placeToolbar();
@@ -174,7 +176,17 @@ public class Frame extends LFrame implements LocaleListener {
           if (saved != null && layoutZoomModel != null && layoutCanvasPane != null) {
             layoutZoomModel.setZoomFactor(saved.zoomFactor);
             SwingUtilities.invokeLater(
-                () -> layoutCanvasPane.getViewport().setViewPosition(saved.viewPosition));
+                () -> {
+                  if (lastViewedCircuit != nextCircuit) return;
+                  javax.swing.JViewport vp = layoutCanvasPane.getViewport();
+                  Dimension viewSize = vp.getViewSize();
+                  Dimension extent = vp.getExtentSize();
+                  int maxX = Math.max(0, viewSize.width - extent.width);
+                  int maxY = Math.max(0, viewSize.height - extent.height);
+                  int x = Math.max(0, Math.min(saved.viewPosition.x, maxX));
+                  int y = Math.max(0, Math.min(saved.viewPosition.y, maxY));
+                  vp.setViewPosition(new Point(x, y));
+                });
           }
         } else if (event.getData() instanceof HdlModel) {
           lastViewedCircuit = null;
@@ -444,7 +456,8 @@ public class Frame extends LFrame implements LocaleListener {
 
     mainRegion = new VerticalSplitPane(leftRegion, rightPanel, AppPreferences.WINDOW_MAIN_SPLIT.get().doubleValue());
 
-    getContentPane().add(new LoongsonBrandBar(this), BorderLayout.NORTH);
+    brandBar = new LoongsonBrandBar(this);
+    getContentPane().add(brandBar, BorderLayout.NORTH);
     getContentPane().add(mainRegion, BorderLayout.CENTER);
 
     computeTitle();
@@ -514,6 +527,9 @@ public class Frame extends LFrame implements LocaleListener {
         StringUtil.format(S.get("confirmDiscardMessage"), proj.getLogisimFile().getName());
 
     if (!proj.isFileDirty()) {
+      if (proj.getLogisimFile() != null) {
+        ProjectAutosave.deleteAutosave(proj.getLogisimFile().getLoader().getMainFile());
+      }
       return true;
     }
     toFront();
@@ -537,10 +553,15 @@ public class Frame extends LFrame implements LocaleListener {
     return ret;
   }
 
+  private LoongsonBrandBar brandBar;
+
   @Override
   public void dispose() {
     if (autosave != null) {
       autosave.stop();
+    }
+    if (brandBar != null) {
+      brandBar.disposeWorkbench();
     }
     super.dispose();
   }
