@@ -80,7 +80,7 @@ public class ConstantButton extends FPGAIOInformationContainer {
       if (Value == null) return false;
       if (Value.startsWith("0x")) {
         try {
-          v = Long.parseLong(Value.substring(2), 16);
+          v = Long.parseUnsignedLong(Value.substring(2), 16);
         } catch (NumberFormatException e1) {
           correct = false;
         }

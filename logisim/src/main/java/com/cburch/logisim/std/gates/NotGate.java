@@ -193,16 +193,16 @@ class NotGate extends InstanceFactory {
     Object value = attrs.getValue(ATTR_SIZE);
     if (value == SIZE_NARROW) {
       Direction facing = attrs.getValue(StdAttr.FACING);
-      if (facing == Direction.SOUTH) return Bounds.create(-9, -20, 18, 20);
-      if (facing == Direction.NORTH) return Bounds.create(-9, 0, 18, 20);
-      if (facing == Direction.WEST) return Bounds.create(0, -9, 20, 18);
-      return Bounds.create(-20, -9, 20, 18);
+      if (facing == Direction.SOUTH) return Bounds.create(-10, -20, 20, 20);
+      if (facing == Direction.NORTH) return Bounds.create(-10, 0, 20, 20);
+      if (facing == Direction.WEST) return Bounds.create(0, -10, 20, 20);
+      return Bounds.create(-20, -10, 20, 20);
     } else {
       Direction facing = attrs.getValue(StdAttr.FACING);
-      if (facing == Direction.SOUTH) return Bounds.create(-9, -30, 18, 30);
-      if (facing == Direction.NORTH) return Bounds.create(-9, 0, 18, 30);
-      if (facing == Direction.WEST) return Bounds.create(0, -9, 30, 18);
-      return Bounds.create(-30, -9, 30, 18);
+      if (facing == Direction.SOUTH) return Bounds.create(-12, -30, 24, 30);
+      if (facing == Direction.NORTH) return Bounds.create(-12, 0, 24, 30);
+      if (facing == Direction.WEST) return Bounds.create(0, -12, 30, 24);
+      return Bounds.create(-30, -12, 30, 24);
     }
   }
 
@@ -293,7 +293,7 @@ class NotGate extends InstanceFactory {
     } else {
       g.drawRect(-30, -9, 20, 18);
       GraphicsUtil.drawCenteredText(g, RECT_LABEL, -20, 0);
-      g.drawOval(-10, -5, 9, 9);
+      g.drawOval(-9, -4, 8, 8);
     }
     GraphicsUtil.switchToWidth(g, 1);
   }

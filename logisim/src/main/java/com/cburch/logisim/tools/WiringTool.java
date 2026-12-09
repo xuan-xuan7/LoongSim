@@ -277,17 +277,16 @@ public class WiringTool extends Tool {
   @Override
   public void mouseMoved(Canvas canvas, Graphics g, MouseEvent e) {
     if (exists) {
-      mouseDragged(canvas, g, e);
-    } else {
-      Canvas.snapToGrid(e);
-      inCanvas = true;
-      int curX = e.getX();
-      int curY = e.getY();
-      if (cur.getX() != curX || cur.getY() != curY) {
-        cur = Location.create(curX, curY);
-      }
-      canvas.getProject().repaintCanvas();
+      exists = false;
     }
+    Canvas.snapToGrid(e);
+    inCanvas = true;
+    int curX = e.getX();
+    int curY = e.getY();
+    if (cur.getX() != curX || cur.getY() != curY) {
+      cur = Location.create(curX, curY);
+    }
+    canvas.getProject().repaintCanvas();
   }
 
   @Override
@@ -298,21 +297,17 @@ public class WiringTool extends Tool {
       return;
     }
 
-    if (exists) {
-      mouseDragged(canvas, g, e);
-    } else {
-      Canvas.snapToGrid(e);
-      start = Location.create(e.getX(), e.getY());
-      cur = start;
-      exists = true;
-      hasDragged = false;
+    Canvas.snapToGrid(e);
+    start = Location.create(e.getX(), e.getY());
+    cur = start;
+    exists = true;
+    hasDragged = false;
 
-      startShortening = !canvas.getCircuit().getWires(start).isEmpty();
-      shortening = null;
+    startShortening = !canvas.getCircuit().getWires(start).isEmpty();
+    shortening = null;
 
-      super.mousePressed(canvas, g, e);
-      canvas.getProject().repaintCanvas();
-    }
+    super.mousePressed(canvas, g, e);
+    canvas.getProject().repaintCanvas();
   }
 
   @Override
@@ -327,6 +322,7 @@ public class WiringTool extends Tool {
     }
     if (hasDragged) {
       exists = false;
+      hasDragged = false;
       super.mouseReleased(canvas, g, e);
 
       ArrayList<Wire> ws = new ArrayList<Wire>(2);

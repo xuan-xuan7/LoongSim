@@ -202,8 +202,11 @@ public class Multiplier extends InstanceFactory {
     painter.drawPort(IN0);
     painter.drawPort(IN1);
     painter.drawPort(OUT);
+    java.awt.Font oldFont = g.getFont();
+    g.setFont(oldFont.deriveFont(9f));
     painter.drawPort(C_IN, "c in", Direction.NORTH);
     painter.drawPort(C_OUT, "c out", Direction.SOUTH);
+    g.setFont(oldFont);
 
     Location loc = painter.getLocation();
     int x = loc.getX();

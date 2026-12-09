@@ -5,6 +5,7 @@ import static com.cburch.logisim.std.Strings.S;
 import com.cburch.logisim.data.Attribute;
 import com.cburch.logisim.data.Bounds;
 import com.cburch.logisim.data.Location;
+import com.cburch.logisim.data.Value;
 import com.cburch.logisim.instance.InstancePainter;
 import com.cburch.logisim.util.GraphicsUtil;
 import java.awt.Color;
@@ -39,6 +40,32 @@ final class ArithmeticSymbol {
     GraphicsUtil.switchToWidth(g, 1);
   }
 
+  static String aluOperationLabel(Value control) {
+    if (control == null || !control.isFullyDefined()) {
+      return "ALU";
+    }
+    switch ((int) control.toLongValue()) {
+      case 0:
+        return "A&B";
+      case 1:
+        return "A|B";
+      case 2:
+        return "A+B";
+      case 3:
+        return "A<B(S)";
+      case 4:
+        return "A&~B";
+      case 5:
+        return "A|~B";
+      case 6:
+        return "A-B";
+      case 7:
+        return "A<B";
+      default:
+        return "ALU";
+    }
+  }
+
   static void text(Graphics g, String label, int x, int y, int align) {
     GraphicsUtil.drawText(g, label, x, y, align, GraphicsUtil.V_CENTER_OVERALL);
   }
@@ -67,9 +94,13 @@ final class ArithmeticSymbol {
       text(g, "Ans", x + 52, y - 10, GraphicsUtil.H_RIGHT);
       text(g, "Carry", x + 52, y + 10, GraphicsUtil.H_RIGHT);
     }
-    g.setFont(font.deriveFont(spacious ? 20f : 14f));
+    String centerLabel =
+        painter.getShowState() ? aluOperationLabel(painter.getPortValue(ALU.CONTROL)) : "ALU";
+    float centerFont =
+        centerLabel.length() > 3 ? (spacious ? 14f : 11f) : (spacious ? 18f : 13f);
+    g.setFont(font.deriveFont(centerFont));
     g.setColor(new Color(0, 120, 48));
-    text(g, "ALU", x, y, GraphicsUtil.H_CENTER);
+    text(g, centerLabel, spacious ? x - 2 : x, y, GraphicsUtil.H_CENTER);
     g.setFont(font);
     g.setColor(color);
     painter.drawPorts();

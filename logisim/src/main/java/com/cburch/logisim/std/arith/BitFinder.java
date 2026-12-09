@@ -151,9 +151,12 @@ public class BitFinder extends InstanceFactory {
     Bounds bds = painter.getBounds();
     int x = bds.getX() + bds.getWidth() / 2;
     int y0 = bds.getY();
-    GraphicsUtil.drawCenteredText(g, top, x, y0 + 8);
-    GraphicsUtil.drawCenteredText(g, mid, x, y0 + 20);
-    GraphicsUtil.drawCenteredText(g, bot, x, y0 + 32);
+    java.awt.Font oldFont = g.getFont();
+    g.setFont(oldFont.deriveFont(10f));
+    GraphicsUtil.drawText(g, top, x, y0 + 9, GraphicsUtil.H_CENTER, GraphicsUtil.V_CENTER_OVERALL);
+    GraphicsUtil.drawText(g, mid, x, y0 + 19, GraphicsUtil.H_CENTER, GraphicsUtil.V_CENTER_OVERALL);
+    GraphicsUtil.drawText(g, bot, x, y0 + 29, GraphicsUtil.H_CENTER, GraphicsUtil.V_CENTER_OVERALL);
+    g.setFont(oldFont);
   }
 
   @Override

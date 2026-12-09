@@ -947,7 +947,7 @@ public class HexFile {
       int star = word.indexOf("*");
       if (star < 0) {
         try {
-          rleValue = Long.parseLong(word, 16);
+          rleValue = Long.parseUnsignedLong(word, 16);
         } catch (NumberFormatException e) {
           warn("\"%s\" is not valid hex data.", word);
           continue;
@@ -967,7 +967,7 @@ public class HexFile {
           continue;
         }
         try {
-          rleValue = Long.parseLong(word.substring(star + 1), 16);
+          rleValue = Long.parseUnsignedLong(word.substring(star + 1), 16);
         } catch (NumberFormatException e) {
           warn("\"%s\" is not valid hex data.", word.substring(star + 1));
           rleCount = 0;

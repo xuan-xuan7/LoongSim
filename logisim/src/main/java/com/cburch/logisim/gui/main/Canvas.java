@@ -159,7 +159,12 @@ public class Canvas extends JPanel
     // MouseListener methods
     //
     @Override
-    public void mouseClicked(MouseEvent e) {}
+    public void mouseClicked(MouseEvent e) {
+      if (e.getButton() == MouseEvent.BUTTON2 && e.getClickCount() == 2) {
+        center();
+        setCursor(proj.getTool().getCursor());
+      }
+    }
 
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -248,14 +253,13 @@ public class Canvas extends JPanel
 
     @Override
     public void mouseReleased(MouseEvent e) {
-      if ((e.getButton() == MouseEvent.BUTTON1
+      if (e.getButton() == MouseEvent.BUTTON1
               && viewport.zoomButtonVisible
               && AutoZoomButtonClicked(
                   viewport.getSize(),
                   e.getX() * getZoomFactor() - getHorizzontalScrollBar(),
                   e.getY() * getZoomFactor() - getVerticalScrollBar())
-              && viewport.zoomButtonColor != defaultzoomButtonColor)
-          || e.getButton() == MouseEvent.BUTTON2 && e.getClickCount() == 2) {
+              && viewport.zoomButtonColor != defaultzoomButtonColor) {
         center();
         setCursor(proj.getTool().getCursor());
       }
@@ -487,7 +491,9 @@ public class Canvas extends JPanel
         }
       }
 
-      if (act != ProjectEvent.ACTION_SELECTION
+      if (act == ProjectEvent.REPAINT_REQUEST) {
+        repaint();
+      } else if (act != ProjectEvent.ACTION_SELECTION
           && act != ProjectEvent.ACTION_START
           && act != ProjectEvent.UNDO_START) {
         completeAction();
@@ -1154,33 +1160,24 @@ public class Canvas extends JPanel
       g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
 
+    boolean needsFollowUpRepaint = false;
     inPaint = true;
     try {
       super.paintComponent(g);
-      boolean clear = false;
-      do {
-        if (clear) {
-          /* Kevin Walsh:
-           * Clear the screen so we don't get
-           * artifacts due to aliasing (e.g. where
-           * semi-transparent (gray) pixels on the
-           * edges of a line turn woudl darker if
-           * painted a second time.
-           */
-          g.setColor(Color.WHITE);
-          g.fillRect(0, 0, getWidth(), getHeight());
-        }
-        clear = true;
-        painter.paintContents(g, proj);
-      } while (paintDirty);
+      painter.paintContents(g, proj);
       if (canvasPane == null) {
         viewport.paintContents(g);
       }
+      needsFollowUpRepaint = paintDirty;
+      paintDirty = false;
     } finally {
       inPaint = false;
       synchronized (repaintLock) {
         repaintLock.notifyAll();
       }
+    }
+    if (needsFollowUpRepaint) {
+      super.repaint();
     }
   }
 

@@ -69,6 +69,8 @@ public class SelectionActions {
     private Selection sel;
     private int numAnchor;
     private SelectionSave before;
+    private SelectionSave after;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
 
     Anchor(Selection sel, int numAnchor) {
@@ -79,11 +81,18 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
       sel.dropAll(xn);
       CircuitTransactionResult result = xn.execute();
       xnReverse = result.getReverseTransaction();
+      after = SelectionSave.create(sel);
     }
 
     @Override
@@ -108,7 +117,10 @@ public class SelectionActions {
 
     @Override
     public void undo(Project proj) {
-      xnReverse.execute();
+      if (xnReverse != null) {
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
+      }
     }
   }
 
@@ -173,6 +185,8 @@ public class SelectionActions {
 
   private static class Delete extends Action {
     private Selection sel;
+    private SelectionSave after;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
 
     Delete(Selection sel) {
@@ -181,11 +195,18 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
       sel.deleteAllHelper(xn);
       CircuitTransactionResult result = xn.execute();
       xnReverse = result.getReverseTransaction();
+      after = SelectionSave.create(sel);
     }
 
     @Override
@@ -195,7 +216,10 @@ public class SelectionActions {
 
     @Override
     public void undo(Project proj) {
-      xnReverse.execute();
+      if (xnReverse != null) {
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
+      }
     }
   }
 
@@ -208,6 +232,8 @@ public class SelectionActions {
     private Component[] drops;
     private int numDrops;
     private SelectionSave before;
+    private SelectionSave after;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
 
     Drop(Selection sel, Collection<Component> toDrop, int numDrops) {
@@ -220,6 +246,12 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
 
@@ -229,6 +261,7 @@ public class SelectionActions {
 
       CircuitTransactionResult result = xn.execute();
       xnReverse = result.getReverseTransaction();
+      after = SelectionSave.create(sel);
     }
 
     @Override
@@ -255,12 +288,16 @@ public class SelectionActions {
 
     @Override
     public void undo(Project proj) {
-      xnReverse.execute();
+      if (xnReverse != null) {
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
+      }
     }
   }
 
   private static class Duplicate extends Action {
     private Selection sel;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
     private SelectionSave after;
 
@@ -270,6 +307,12 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
       sel.duplicateHelper(xn);
@@ -286,12 +329,16 @@ public class SelectionActions {
 
     @Override
     public void undo(Project proj) {
-      xnReverse.execute();
+      if (xnReverse != null) {
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
+      }
     }
   }
 
   private static class Paste extends Action {
     private Selection sel;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
     private SelectionSave after;
     private HashMap<Component, Component> componentReplacements;
@@ -320,6 +367,12 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Clipboard clip = Clipboard.get();
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
@@ -360,7 +413,8 @@ public class SelectionActions {
     @Override
     public void undo(Project proj) {
       if (xnReverse != null) {
-        xnReverse.execute();
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
       }
     }
   }
@@ -371,6 +425,8 @@ public class SelectionActions {
     private int dy;
     private ReplacementMap replacements;
     private SelectionSave before;
+    private SelectionSave after;
+    private CircuitTransaction xnForward;
     private CircuitTransaction xnReverse;
 
     Translate(Selection sel, int dx, int dy, ReplacementMap replacements) {
@@ -383,6 +439,12 @@ public class SelectionActions {
 
     @Override
     public void doIt(Project proj) {
+      if (xnForward != null) {
+        CircuitTransactionResult result = xnForward.execute();
+        xnReverse = result.getReverseTransaction();
+        sel.restoreSelection(proj.getCurrentCircuit(), after);
+        return;
+      }
       Circuit circuit = proj.getCurrentCircuit();
       CircuitMutation xn = new CircuitMutation(circuit);
 
@@ -393,6 +455,7 @@ public class SelectionActions {
 
       CircuitTransactionResult result = xn.execute();
       xnReverse = result.getReverseTransaction();
+      after = SelectionSave.create(sel);
     }
 
     @Override
@@ -417,7 +480,10 @@ public class SelectionActions {
 
     @Override
     public void undo(Project proj) {
-      xnReverse.execute();
+      if (xnReverse != null) {
+        CircuitTransactionResult result = xnReverse.execute();
+        xnForward = result.getReverseTransaction();
+      }
     }
   }
 

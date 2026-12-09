@@ -170,8 +170,8 @@ public class Splitter extends ManagedComponent
     } else {
       Location loc = getLocation();
       SplitterPainter.drawLines(context, attrs, loc);
-      SplitterPainter.drawLabels(context, attrs, loc);
       context.drawPins(this);
+      SplitterPainter.drawLabels(context, attrs, loc);
     }
     if (isMarked) {
       Graphics g = context.getGraphics();

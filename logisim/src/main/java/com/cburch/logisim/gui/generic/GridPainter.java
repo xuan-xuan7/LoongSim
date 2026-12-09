@@ -220,9 +220,10 @@ public class GridPainter {
   // creating the grid image
   //
   private void updateGridImage(int size, double f) {
+    if (f <= 0 || size <= 0) return;
     double ww = f * size * 5;
     while (2 * ww < 150) ww *= 2;
-    int w = (int) Math.round(ww);
+    int w = Math.min(2048, Math.max(1, (int) Math.round(ww)));
     int[] pix = new int[w * w];
     Arrays.fill(pix, 0xFFFFFF);
 

@@ -56,7 +56,7 @@ class SimulationTreeCircuitNode extends SimulationTreeNode
 
   public SimulationTreeCircuitNode(
       SimulationTreeModel model,
-      SimulationTreeCircuitNode parent,
+      SimulationTreeNode parent,
       CircuitState circuitState,
       Component subcircComp) {
 	super(model,parent);
@@ -139,10 +139,29 @@ class SimulationTreeCircuitNode extends SimulationTreeNode
     }
 
     if (!children.equals(newChildren)) {
+      for (TreeNode oldChild : children) {
+        if (oldChild instanceof SimulationTreeCircuitNode && !newChildren.contains(oldChild)) {
+          ((SimulationTreeCircuitNode) oldChild).cleanup();
+        }
+      }
       children = newChildren;
       return true;
     } else {
       return false;
+    }
+  }
+
+  void cleanup() {
+    for (TreeNode child : children) {
+      if (child instanceof SimulationTreeCircuitNode) {
+        ((SimulationTreeCircuitNode) child).cleanup();
+      }
+    }
+    circuitState.getCircuit().removeCircuitListener(this);
+    if (subcircComp != null) {
+      subcircComp.getAttributeSet().removeAttributeListener(this);
+    } else {
+      circuitState.getCircuit().getStaticAttributes().removeAttributeListener(this);
     }
   }
 

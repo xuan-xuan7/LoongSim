@@ -401,7 +401,22 @@ public class ShiftRegister extends InstanceFactory {
         || attr == StdAttr.APPEARANCE) {
       instance.recomputeBounds();
       configurePorts(instance);
+      updateData(instance);
     }
+  }
+
+  private void updateData(Instance instance) {
+    com.cburch.logisim.instance.InstanceStateImpl comp =
+        instance.getComponent().getInstanceStateImpl();
+    if (comp == null) return;
+    com.cburch.logisim.circuit.CircuitState circuitState = comp.getCircuitState();
+    if (circuitState == null) return;
+    InstanceState state = circuitState.getInstanceState(instance);
+    if (state == null) return;
+    ShiftRegisterData data = (ShiftRegisterData) state.getData();
+    if (data == null) return;
+    Integer lenObj = state.getAttributeValue(ATTR_LENGTH);
+    data.setDimensions(state.getAttributeValue(StdAttr.WIDTH), lenObj == null ? 8 : lenObj);
   }
 
   @Override
@@ -436,6 +451,7 @@ public class ShiftRegister extends InstanceFactory {
         DrawDataBlock(painter, xpos, ypos, len, wid, stage, null, parallelObj);
       }
     } else {
+      data.setDimensions(widObj, len);
       for (int stage = 0; stage < len; stage++) {
         DrawDataBlock(painter, xpos, ypos, len, wid, stage, data.get(len - stage - 1), parallelObj);
       }
@@ -522,7 +538,9 @@ public class ShiftRegister extends InstanceFactory {
 
     state.setPort(OUT, data.get(0), 4);
     if (parallel) {
-      for (int i = 0; i < len - 1; i++) {
+      int nrOfOutputs =
+          (state.getAttributeValue(StdAttr.APPEARANCE) == StdAttr.APPEAR_CLASSIC) ? len : len - 1;
+      for (int i = 0; i < nrOfOutputs; i++) {
         state.setPort(6 + 2 * i + 1, data.get(len - 1 - i), 4);
       }
     }

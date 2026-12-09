@@ -39,10 +39,11 @@ public class ALUHDLGeneratorFactory extends AbstractHDLGeneratorFactory {
     contents.add("   assign Result = (Control == 3'b000) ? (DataA & DataB) :");
     contents.add("                   (Control == 3'b001) ? (DataA | DataB) :");
     contents.add("                   (Control == 3'b010) ? (DataA + DataB) :");
+    contents.add("                   (Control == 3'b011) ? ($signed(DataA) < $signed(DataB)) :");
     contents.add("                   (Control == 3'b100) ? (DataA & ~DataB) :");
     contents.add("                   (Control == 3'b101) ? (DataA | ~DataB) :");
     contents.add("                   (Control == 3'b110) ? (DataA - DataB) :");
-    contents.add("                   (Control == 3'b111) ? ($signed(DataA) < $signed(DataB)) : 0;");
+    contents.add("                   (Control == 3'b111) ? (DataA < DataB) : 0;");
     contents.add("   assign CarryOut = (Control == 3'b010) ? (DataA + DataB < DataA) :");
     contents.add("                     (Control == 3'b110) ? (DataA >= DataB) : 1'b0;");
     return contents;

@@ -169,32 +169,31 @@ public class PainterShaped {
     Graphics g = painter.getGraphics();
     GraphicsUtil.switchToWidth(g, 2);
     if (painter.getAttributeValue(NotGate.ATTR_SIZE) == NotGate.SIZE_NARROW) {
-      GraphicsUtil.switchToWidth(g, 2);
       int[] xp = new int[4];
       int[] yp = new int[4];
-      xp[0] = -6;
+      xp[0] = -8;
       yp[0] = 0;
       xp[1] = -19;
-      yp[1] = -6;
+      yp[1] = -9;
       xp[2] = -19;
-      yp[2] = 6;
-      xp[3] = -6;
+      yp[2] = 9;
+      xp[3] = -8;
       yp[3] = 0;
       g.drawPolyline(xp, yp, 4);
-      g.drawOval(-6, -3, 6, 6);
+      g.drawOval(-8, -4, 8, 8);
     } else {
       int[] xp = new int[4];
       int[] yp = new int[4];
-      xp[0] = -10;
+      xp[0] = -9;
       yp[0] = 0;
       xp[1] = -29;
-      yp[1] = -7;
+      yp[1] = -11;
       xp[2] = -29;
-      yp[2] = 7;
-      xp[3] = -10;
+      yp[2] = 11;
+      xp[3] = -9;
       yp[3] = 0;
       g.drawPolyline(xp, yp, 4);
-      g.drawOval(-9, -4, 9, 9);
+      g.drawOval(-9, -4, 8, 8);
     }
   }
 

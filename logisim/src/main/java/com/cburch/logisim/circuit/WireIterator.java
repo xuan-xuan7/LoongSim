@@ -55,11 +55,11 @@ class WireIterator implements Iterator<Location> {
 
     int offX = (destX - curX) % 10;
     if (offX != 0) { // should not happen, but in case it does...
-      destX = curX + deltaX * ((destX - curX) / 10);
+      destX = curX + deltaX * Math.abs((destX - curX) / 10);
     }
     int offY = (destY - curY) % 10;
     if (offY != 0) { // should not happen, but in case it does...
-      destY = curY + deltaY * ((destY - curY) / 10);
+      destY = curY + deltaY * Math.abs((destY - curY) / 10);
     }
   }
 

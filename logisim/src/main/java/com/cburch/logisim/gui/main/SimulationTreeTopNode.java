@@ -40,7 +40,7 @@ class SimulationTreeTopNode extends SimulationTreeNode {
       List<CircuitState> allRootStates) {
     super(model, null);
     for (CircuitState state : allRootStates)
-      children.add(new SimulationTreeCircuitNode(model, null, state, null));
+      children.add(new SimulationTreeCircuitNode(model, this, state, null));
   }
 
   public void updateSimulationList(List<CircuitState> allRootStates) {
@@ -53,17 +53,25 @@ class SimulationTreeTopNode extends SimulationTreeNode {
       old.put(state, node);
       oldPos.put(state, i++);
     }
+    if (old.size() != allRootStates.size()) {
+      changed = true;
+    }
     children.clear();
     i = 0;
     for (CircuitState state : allRootStates) {
-      TreeNode node = old.get(state);
+      TreeNode node = old.remove(state);
       if (node == null) {
         changed = true;
-        node = new SimulationTreeCircuitNode(model, null, state, null);
+        node = new SimulationTreeCircuitNode(model, this, state, null);
       } else if (oldPos.get(state) != i++) {
         changed = true;
       }
       children.add(node);
+    }
+    for (TreeNode removed : old.values()) {
+      if (removed instanceof SimulationTreeCircuitNode) {
+        ((SimulationTreeCircuitNode) removed).cleanup();
+      }
     }
     if (changed)
       model.fireStructureChanged(this);

@@ -125,27 +125,29 @@ public class Selection extends SelectionBase {
         Action act = (Action) event.getData();
         SelectionSave save = savedSelections.get(act);
         if (save != null) {
-          lifted.clear();
-          selected.clear();
-          for (int i = 0; i < 2; i++) {
-            Component[] cs;
-            if (i == 0) cs = save.getFloatingComponents();
-            else cs = save.getAnchoredComponents();
-
-            if (cs != null) {
-              for (Component c : cs) {
-                if (circ.contains(c)) {
-                  selected.add(c);
-                } else {
-                  lifted.add(c);
-                }
-              }
-            }
-          }
-          fireSelectionChanged();
+          restoreSelection(circ, save);
         }
       }
     }
+  }
+
+  void restoreSelection(Circuit circ, SelectionSave save) {
+    if (save == null) return;
+    lifted.clear();
+    selected.clear();
+    for (int i = 0; i < 2; i++) {
+      Component[] cs = (i == 0) ? save.getFloatingComponents() : save.getAnchoredComponents();
+      if (cs != null) {
+        for (Component c : cs) {
+          if (circ != null && circ.contains(c)) {
+            selected.add(c);
+          } else {
+            lifted.add(c);
+          }
+        }
+      }
+    }
+    fireSelectionChanged();
   }
 
   static final Logger logger = LoggerFactory.getLogger(Selection.class);

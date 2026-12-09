@@ -251,6 +251,7 @@ public class Ram extends Mem {
   protected void instanceAttributeChanged(Instance instance, Attribute<?> attr) {
     super.instanceAttributeChanged(instance, attr);
     if ((attr == Mem.DATA_ATTR)
+        || (attr == Mem.ADDR_ATTR)
         || (attr == RamAttributes.ATTR_DBUS)
         || (attr == StdAttr.TRIGGER)
         || (attr == RamAttributes.ATTR_ByteEnables)
@@ -334,7 +335,7 @@ public class Ram extends Mem {
       for (int i = 0; i < dataLines; i++) {
         if (dataLines > 1) {
           Value le = state.getPortValue(RamAppearance.getLEIndex(i, attrs));
-          if (le != null && le.equals(Value.FALSE))
+          if (!Value.TRUE.equals(le))
             continue;
         }
         long dataValue = state.getPortValue(RamAppearance.getDataInIndex(i, attrs)).toLongValue();
@@ -379,8 +380,8 @@ public class Ram extends Mem {
         newMemValue = dataInValue;
       } else {
         for (int i = 0 ; i < RamAppearance.getNrBEPorts(attrs) ; i++) {
-          long mask = 0xFF << (i*8);
-          long andMask = mask ^ (-1L);
+          long mask = 0xFFL << (i * 8);
+          long andMask = ~mask;
           if (state.getPortValue(RamAppearance.getBEIndex(i, attrs)).equals(Value.TRUE)) {
             newMemValue &= andMask;
             newMemValue |= (dataInValue & mask);
@@ -397,9 +398,13 @@ public class Ram extends Mem {
       return;
     }
     
-    /* if the address is bogus set error value */
-    if (!goodAddr || errorValue) {
+    /* if the address is bogus set error or unknown value */
+    if (errorValue) {
       state.setPort(RamAppearance.getDataOutIndex(0, attrs), Value.createError(dataBits), DELAY);
+      return;
+    }
+    if (!goodAddr) {
+      state.setPort(RamAppearance.getDataOutIndex(0, attrs), Value.createUnknown(dataBits), DELAY);
       return;
     }
     

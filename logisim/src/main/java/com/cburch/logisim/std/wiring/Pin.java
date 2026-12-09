@@ -376,6 +376,19 @@ public class Pin extends InstanceFactory {
       if (bit + r > width.getWidth()) r = width.getWidth() - bit;
       Value val[] = pinState.intendedValue.getAll();
       boolean tristate = (attrs.threeState && attrs.pull == PULL_NONE);
+      if (tristate) {
+        for (int b = 0; b < val.length; b++) {
+          if (val[b] != Value.TRUE && val[b] != Value.FALSE && val[b] != Value.UNKNOWN) {
+            val[b] = Value.UNKNOWN;
+          }
+        }
+      } else {
+        for (int b = 0; b < val.length; b++) {
+          if (val[b] != Value.TRUE && val[b] != Value.FALSE) {
+            val[b] = Value.TRUE;
+          }
+        }
+      }
       if (ch == 0) {
         boolean ones = true, defined = true;
         for (int b = bit; b < bit + r; b++) {
@@ -408,8 +421,7 @@ public class Pin extends InstanceFactory {
         for (int i = 0; i < r; i++)
           val[bit + i] = (((d & (1 << i)) != 0) ? Value.TRUE : Value.FALSE);
       }
-      for (int b = bit; b < bit + r; b++)
-        pinState.intendedValue = pinState.intendedValue.set(b, val[b]);
+      pinState.intendedValue = Value.create(val);
       state.fireInvalidated();
       return true;
     }
@@ -1138,11 +1150,11 @@ public class Pin extends InstanceFactory {
         Value[] bits = value.getAll();
         if (pull == PULL_UP) {
           for (int i = 0; i < bits.length; i++) {
-            if (bits[i] != Value.FALSE) bits[i] = Value.TRUE;
+            if (bits[i] == Value.UNKNOWN) bits[i] = Value.TRUE;
           }
         } else if (pull == PULL_DOWN) {
           for (int i = 0; i < bits.length; i++) {
-            if (bits[i] != Value.TRUE) bits[i] = Value.FALSE;
+            if (bits[i] == Value.UNKNOWN) bits[i] = Value.FALSE;
           }
         }
         sendValue = Value.create(bits);

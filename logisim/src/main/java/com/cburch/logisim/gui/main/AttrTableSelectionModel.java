@@ -188,7 +188,9 @@ class AttrTableSelectionModel extends AttributeSetTableModel implements Selectio
             }
           }
           if (attr.equals(StdAttr.LABEL)) {
-            if (labler.hasNext(circuit)) {
+            if (comp.getFactory() instanceof com.cburch.logisim.std.wiring.Tunnel) {
+              act.set(comp, attr, value);
+            } else if (labler.hasNext(circuit)) {
               if (comps.size() > 1) {
                 act.set(comp, attr, labler.GetNext(circuit, comp.getFactory()));
               } else {

@@ -375,7 +375,15 @@ class TextFieldCaret implements Caret, TextFieldListener {
     y -= field.getY();
     int halign = field.getHAlign();
     int valign = field.getVAlign();
-    return GraphicsUtil.getTextPosition(g, curText, x, y, halign, valign);
+    java.awt.Font oldFont = g.getFont();
+    try {
+      if (field.getFont() != null) {
+        g.setFont(field.getFont());
+      }
+      return GraphicsUtil.getTextPosition(g, curText, x, y, halign, valign);
+    } finally {
+      g.setFont(oldFont);
+    }
   }
 
   public void removeCaretListener(CaretListener l) {

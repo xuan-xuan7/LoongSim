@@ -87,10 +87,14 @@ public class Clock extends InstanceFactory {
     @Override
     public void mouseReleased(InstanceState state, MouseEvent e) {
       if (isPressed && isInside(state, e)) {
-        ClockState myState = (ClockState) state.getData();
-        myState.sending = myState.sending.not();
-        myState.clicks++;
-        state.fireInvalidated();
+        if (state.getProject() != null && state.getProject().getSimulator() != null) {
+          state.getProject().getSimulator().tick(1);
+        } else {
+          ClockState myState = getState(state);
+          myState.sending = myState.sending.not();
+          myState.clicks++;
+          state.fireInvalidated();
+        }
       }
       isPressed = false;
     }

@@ -80,8 +80,11 @@ class AvoidanceMap {
     int y0 = bds.getY() + dy;
     int x1 = x0 + bds.getWidth();
     int y1 = y0 + bds.getHeight();
-    x0 += 9 - (x0 + 9) % 10;
-    y0 += 9 - (y0 + 9) % 10;
+    x0 += 9 - Math.floorMod(x0 + 9, 10);
+    y0 += 9 - Math.floorMod(y0 + 9, 10);
+    if ((long) Math.max(1, (x1 - x0) / 10 + 1) * Math.max(1, (y1 - y0) / 10 + 1) > 100_000L) {
+      return;
+    }
     for (int x = x0; x <= x1; x += 10) {
       for (int y = y0; y <= y1; y += 10) {
         Location loc = Location.create(x, y);
@@ -133,7 +136,7 @@ class AvoidanceMap {
         }
       }
     } else { // diagonal - shouldn't happen
-      throw new RuntimeException("diagonal wires not supported");
+      return;
     }
   }
 
@@ -178,7 +181,7 @@ class AvoidanceMap {
         }
       }
     } else { // diagonal - shouldn't happen
-      throw new RuntimeException("diagonal wires not supported");
+      return;
     }
   }
 }

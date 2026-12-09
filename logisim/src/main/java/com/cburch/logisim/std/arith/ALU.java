@@ -141,6 +141,9 @@ public class ALU extends InstanceFactory {
           answer = sum[0];
           carry = sum[1];
           break;
+        case 3: // Signed set-less-than, returned in bit zero.
+          answer = signedLessThan(width, a, b);
+          break;
         case 4: // A & ~B
           answer = a.and(b.not());
           break;
@@ -152,10 +155,10 @@ public class ALU extends InstanceFactory {
           answer = difference[0];
           carry = difference[1];
           break;
-        case 7: // Signed set-less-than, returned in bit zero.
-          answer = signedLessThan(width, a, b);
+        case 7: // Unsigned set-less-than, returned in bit zero.
+          answer = unsignedLessThan(width, a, b);
           break;
-        default: // 011 is intentionally not assigned by the ALU specification.
+        default:
           answer = Value.createError(width);
           carry = Value.ERROR;
           break;
@@ -184,5 +187,23 @@ public class ALU extends InstanceFactory {
       if ((bv & signBit) != 0) bv |= ~mask;
     }
     return Value.createKnown(width, av < bv ? 1 : 0);
+  }
+
+  private static Value unsignedLessThan(BitWidth width, Value a, Value b) {
+    if (!a.isFullyDefined() || !b.isFullyDefined()) {
+      return a.isErrorValue() || b.isErrorValue()
+          ? Value.createError(width)
+          : Value.createUnknown(width);
+    }
+
+    int bits = width.getWidth();
+    long av = a.toLongValue();
+    long bv = b.toLongValue();
+    if (bits < 64) {
+      long mask = (1L << bits) - 1;
+      av &= mask;
+      bv &= mask;
+    }
+    return Value.createKnown(width, Long.compareUnsigned(av, bv) < 0 ? 1 : 0);
   }
 }

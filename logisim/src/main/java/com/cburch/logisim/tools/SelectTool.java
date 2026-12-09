@@ -424,10 +424,9 @@ public class SelectTool extends Tool {
       computeDxDy(proj, e, g);
       handleMoveDrag(canvas, curDx, curDy, e.getModifiersEx());
     } else if (state == RECT_SELECT) {
-      Project proj = canvas.getProject();
       curDx = e.getX() - start.getX();
       curDy = e.getY() - start.getY();
-      proj.repaintCanvas();
+      canvas.repaint();
     }
   }
 
@@ -489,7 +488,7 @@ public class SelectTool extends Tool {
       }
     }
     setState(proj, RECT_SELECT);
-    proj.repaintCanvas();
+    canvas.repaint();
   }
 
   @Override
@@ -544,7 +543,7 @@ public class SelectTool extends Tool {
         proj.doAction(act);
       }
       setState(proj, IDLE);
-      proj.repaintCanvas();
+      canvas.repaint();
     }
     if (e.getClickCount() >= 2) {
       Set<Component> comps = canvas.getProject().getSelection().getComponents();

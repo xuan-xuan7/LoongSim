@@ -205,7 +205,7 @@ class MemContentsSub {
       data = new long[size];
       if (AppPreferences.Memory_Startup_Unknown.get()) {
         java.util.Random generator = new java.util.Random();
-        for (int i = 0; i < size; i++) data[i] = (int) generator.nextLong() & mask;
+        for (int i = 0; i < size; i++) data[i] = generator.nextLong() & mask;
       }
     }
 

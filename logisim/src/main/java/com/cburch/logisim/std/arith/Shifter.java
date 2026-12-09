@@ -145,7 +145,7 @@ public class Shifter extends InstanceFactory {
     painter.drawPorts();
 
     Location loc = painter.getLocation();
-    int x = loc.getX() - 15;
+    int x = loc.getX() - 18;
     int y = loc.getY();
     Object shift = painter.getAttributeValue(ATTR_SHIFT);
     g.setColor(Color.BLACK);

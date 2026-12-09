@@ -71,7 +71,7 @@ class SplitterPainter {
 
     Graphics g = context.getGraphics().create();
     Font font = g.getFont();
-    g.setFont(font.deriveFont(7.0f));
+    g.setFont(font.deriveFont(attrs.spacing <= 1 ? 8.5f : 9.5f));
 
     SplitterParameters parms = attrs.getParameters();
     int x = origin.getX() + parms.getEnd0X() + parms.getEndToSpineDeltaX();
@@ -91,10 +91,15 @@ class SplitterPainter {
     int halign = parms.getTextHorzAlign();
     int valign = parms.getTextVertAlign();
     x += (halign == GraphicsUtil.H_RIGHT ? -1 : 1) * (SPINE_WIDTH / 2 + 1);
-    y += valign == GraphicsUtil.V_TOP ? 0 : -3;
+    y += valign == GraphicsUtil.V_TOP ? 3 : -4;
+    java.awt.Color textColor = g.getColor();
     for (int i = 0, n = attrs.fanout; i < n; i++) {
       String text = ends[i + 1];
       if (text != null) {
+        java.awt.Rectangle tb = GraphicsUtil.getTextBounds(g, text, x, y, halign, valign);
+        g.setColor(new java.awt.Color(255, 255, 255, 215));
+        g.fillRoundRect(tb.x - 1, tb.y - 1, tb.width + 2, tb.height + 2, 3, 3);
+        g.setColor(textColor);
         GraphicsUtil.drawText(g, text, x, y, halign, valign);
       }
       x += dx;

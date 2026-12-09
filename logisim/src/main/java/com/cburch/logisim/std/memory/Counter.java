@@ -601,7 +601,7 @@ public class Counter extends InstanceFactory implements DynamicElementProvider {
       }
       newValue = newVal == null ? Value.createError(dataWidth) : Value.createKnown(dataWidth, newVal.longValue());
       BigInteger compVal = (UpCount) ? max : BigInteger.ZERO;
-      carry = newVal.compareTo(compVal) == 0;
+      carry = newVal != null && newVal.compareTo(compVal) == 0;
       /*
        * I would want this if I were worried about the carry signal
        * outrunning the clock. But the component's delay should be enough

@@ -407,7 +407,6 @@ public class CircuitAppearance extends Drawing {
       if (o instanceof AppearancePort) {
         shapes.remove(i);
         shapes.add(n - ports - 1, o);
-        i--;
       }
     }
 

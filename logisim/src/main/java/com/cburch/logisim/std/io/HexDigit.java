@@ -216,7 +216,12 @@ public class HexDigit extends InstanceFactory implements DynamicElementProvider 
   public void propagate(InstanceState state) {
     Value baseVal = state.getPortValue(HEX);
     if (baseVal == null) baseVal = Value.createUnknown(BitWidth.create(4));
-    int summary = getSegmentPattern((int) baseVal.toLongValue());
+    int summary;
+    if (!baseVal.isFullyDefined()) {
+      summary = baseVal.isErrorValue() ? getSegmentPattern(-2) : 0;
+    } else {
+      summary = getSegmentPattern((int) baseVal.toLongValue());
+    }
 
     if (state.getAttributeValue(SevenSegment.ATTR_DP)) {
       Value dpVal = state.getPortValue(DP);

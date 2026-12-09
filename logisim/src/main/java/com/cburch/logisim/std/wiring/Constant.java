@@ -283,13 +283,15 @@ public class Constant extends InstanceFactory {
       g.setColor(BACKGROUND_COLOR);
       g.fillRect(x + bds.getX(), y + bds.getY(), bds.getWidth(), bds.getHeight());
     }
+    Direction facing = painter.getAttributeValue(StdAttr.FACING);
+    int shiftX = facing == Direction.EAST ? -2 : (facing == Direction.WEST ? 2 : 0);
     if (v.getWidth() == 1) {
       if (painter.shouldDrawColor()) g.setColor(v.getColor());
       g.setFont(DEFAULT_FONT);
       GraphicsUtil.drawCenteredText(
           g,
           v.toString(),
-          x + bds.getX() + bds.getWidth() / 2,
+          x + bds.getX() + bds.getWidth() / 2 + shiftX,
           y + bds.getY() + bds.getHeight() / 2 - 2);
     } else {
       g.setColor(Color.BLACK);
@@ -297,7 +299,7 @@ public class Constant extends InstanceFactory {
       GraphicsUtil.drawCenteredText(
           g,
           toBinaryString(longValue, width.getWidth()),
-          x + bds.getX() + bds.getWidth() / 2,
+          x + bds.getX() + bds.getWidth() / 2 + shiftX,
           y + bds.getY() + bds.getHeight() / 2 - 2);
     }
     painter.drawPorts();

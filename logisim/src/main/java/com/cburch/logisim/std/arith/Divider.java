@@ -135,8 +135,11 @@ public class Divider extends InstanceFactory {
     painter.drawPort(IN0);
     painter.drawPort(IN1);
     painter.drawPort(OUT);
+    java.awt.Font oldFont = g.getFont();
+    g.setFont(oldFont.deriveFont(9f));
     painter.drawPort(UPPER, S.get("dividerUpperInput"), Direction.NORTH);
     painter.drawPort(REM, S.get("dividerRemainderOutput"), Direction.SOUTH);
+    g.setFont(oldFont);
 
     Location loc = painter.getLocation();
     int x = loc.getX();

@@ -72,7 +72,7 @@ public class AppearanceSvgReader {
       String[] pinStr = elt.getAttribute("pin").split(",");
       Location pinLoc =
           Location.create(Integer.parseInt(pinStr[0].trim()), Integer.parseInt(pinStr[1].trim()));
-      Instance pin = pins.get(pinLoc);
+      Instance pin = pins.remove(pinLoc);
       if (pin == null) return null;
       return new AppearancePort(loc, pin);
     } else if (name.startsWith("visible-")) {

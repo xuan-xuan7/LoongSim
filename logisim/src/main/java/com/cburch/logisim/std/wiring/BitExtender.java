@@ -202,17 +202,17 @@ public class BitExtender extends InstanceFactory {
 
     BitWidth w0 = painter.getAttributeValue(ATTR_OUT_WIDTH);
     BitWidth w1 = painter.getAttributeValue(ATTR_IN_WIDTH);
-    g.setFont(originalFont.deriveFont(11f));
+    g.setFont(originalFont.deriveFont(10f));
     if (bds.getWidth() == 80) {
-      GraphicsUtil.drawText(g, "" + w1.getWidth(), bds.getX() + 10, y,
-          GraphicsUtil.H_CENTER, GraphicsUtil.V_CENTER_OVERALL);
-      GraphicsUtil.drawText(g, "" + w0.getWidth(), bds.getX() + bds.getWidth() - 10, y,
-          GraphicsUtil.H_CENTER, GraphicsUtil.V_CENTER_OVERALL);
+      GraphicsUtil.drawText(g, "" + w1.getWidth(), bds.getX() + 6, y,
+          GraphicsUtil.H_LEFT, GraphicsUtil.V_CENTER_OVERALL);
+      GraphicsUtil.drawText(g, "" + w0.getWidth(), bds.getX() + bds.getWidth() - 6, y,
+          GraphicsUtil.H_RIGHT, GraphicsUtil.V_CENTER_OVERALL);
     } else {
-      GraphicsUtil.drawText(g, "" + w1.getWidth(), bds.getX() - 6, y,
-          GraphicsUtil.H_RIGHT, GraphicsUtil.V_CENTER);
-      GraphicsUtil.drawText(g, "" + w0.getWidth(), bds.getX() + bds.getWidth() + 6, y,
-          GraphicsUtil.H_LEFT, GraphicsUtil.V_CENTER);
+      GraphicsUtil.drawText(g, "" + w1.getWidth(), bds.getX() - 5, y - 5,
+          GraphicsUtil.H_RIGHT, GraphicsUtil.V_BASELINE);
+      GraphicsUtil.drawText(g, "" + w0.getWidth(), bds.getX() + bds.getWidth() + 5, y - 5,
+          GraphicsUtil.H_LEFT, GraphicsUtil.V_BASELINE);
     }
     g.setFont(originalFont);
     painter.drawPort(0);
