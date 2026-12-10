@@ -1,7 +1,7 @@
-LoongSim 1.3.0 - Windows x64 full edition (master)
+LoongSim 1.4.0 - Windows x64 full edition (master)
 ================================================
 
-Install using LoongSim-1.3.0-master-windows-x64-setup-unsigned.exe.
+Install using LoongSim-1.4.0-master-windows-x64-setup-unsigned.exe.
 The installer includes Java and the FPGA tools. Start LoongSim from the desktop
 shortcut or Start menu after installation. No separate Java or Python installation
 is needed. Close an older LoongSim before upgrading; keep your own .circ files.

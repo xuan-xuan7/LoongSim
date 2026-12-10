@@ -14,9 +14,9 @@
 
 ## 下载与运行
 
-当前版本 **1.3.0** 提供以下安装包：
+当前版本 **1.4.0** 提供以下安装包：
 
-- **Windows 10/11 x64**：统一支持**龙芯 A7 实验箱**与**远程 FPGA 实验平台**（`LoongSim-1.3.0-master-windows-x64-setup-unsigned.exe`）。
+- **Windows 10/11 x64**：统一支持**龙芯 A7 实验箱**与**远程 FPGA 实验平台**（`LoongSim-1.4.0-master-windows-x64-setup-unsigned.exe`）。
 - **Loongnix 20 (LoongArch64)**：离线 `.deb` 安装包，内置 JRE、FPGA 工具链与下载器 `udev` 规则（见 `v1.2.0` Release）。
 
 安装与下载器配置见 [详细使用手册](docs/user-manual.md)。

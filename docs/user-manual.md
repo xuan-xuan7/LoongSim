@@ -47,7 +47,7 @@ LoongSim 基于 Logisim-evolution 深度定制，将数字电路编辑、实时�
 ### 2.1 Windows 10/11 x64 安装
 
 1. 打开 [GitHub Releases](https://github.com/xuan-xuan7/LoongSim/releases)，下载最新版本的 Windows 安装包：
-   - **Windows 10/11 x64（统一支持本地龙芯 A7 与远程 FPGA 平台）**：下载 `LoongSim-1.3.0-master-windows-x64-setup-unsigned.exe`。
+   - **Windows 10/11 x64（统一支持本地龙芯 A7 与远程 FPGA 平台）**：下载 `LoongSim-1.4.0-master-windows-x64-setup-unsigned.exe`。
 2. 双击运行安装向导。安装包未进行商业代码签名，若出现 Windows SmartScreen 拦截弹窗，点击 **“更多信息” → “仍要运行”**。
 3. 安装向导会申请管理员权限以预装原版签名 FTDI USB 下载线驱动（用于兼容的 Digilent 下载器）。安装完成后从桌面快捷方式或开始菜单启动。
 
