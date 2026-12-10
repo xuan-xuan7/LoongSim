@@ -158,14 +158,17 @@ class ControlledBuffer extends InstanceFactory {
   @Override
   public Bounds getOffsetBounds(AttributeSet attrs) {
     int w = 20;
+    int h = 20;
     if (isInverter && !NotGate.SIZE_NARROW.equals(attrs.getValue(NotGate.ATTR_SIZE))) {
       w = 30;
+      h = 24;
     }
+    int halfH = h / 2;
     Direction facing = attrs.getValue(StdAttr.FACING);
-    if (facing == Direction.NORTH) return Bounds.create(-10, 0, 20, w);
-    if (facing == Direction.SOUTH) return Bounds.create(-10, -w, 20, w);
-    if (facing == Direction.WEST) return Bounds.create(0, -10, w, 20);
-    return Bounds.create(-w, -10, w, 20);
+    if (facing == Direction.NORTH) return Bounds.create(-halfH, 0, h, w);
+    if (facing == Direction.SOUTH) return Bounds.create(-halfH, -w, h, w);
+    if (facing == Direction.WEST) return Bounds.create(0, -halfH, w, h);
+    return Bounds.create(-w, -halfH, w, h);
   }
 
   @Override

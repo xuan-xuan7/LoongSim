@@ -98,11 +98,9 @@ class ConnectorThread extends UniquelyNamedThread {
         }
       } catch (Exception t) {
         t.printStackTrace();
-        if (wasOverride) {
-          MoveResult result =
-              new MoveResult(req, new ReplacementMap(), req.getMoveGesture().getConnections(), 0);
-          req.getMoveGesture().notifyResult(req, result);
-        }
+        MoveResult result =
+            new MoveResult(req, new ReplacementMap(), req.getMoveGesture().getConnections(), 0);
+        req.getMoveGesture().notifyResult(req, result);
       }
     }
   }

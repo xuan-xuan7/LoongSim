@@ -39,6 +39,7 @@ import com.cburch.logisim.data.Direction;
 import com.cburch.logisim.data.Location;
 import com.cburch.logisim.data.Value;
 import com.cburch.logisim.proj.Project;
+import com.cburch.logisim.util.GraphicsUtil;
 import java.awt.Color;
 import java.awt.Graphics;
 
@@ -57,7 +58,15 @@ public class InstancePainter implements InstanceState {
   // helper methods for drawing common elements in components
   //
   public void drawBounds() {
-    context.drawBounds(comp);
+    if (comp != null) {
+      context.drawBounds(comp);
+    } else {
+      Graphics g = context.getGraphics();
+      Bounds bds = getBounds();
+      GraphicsUtil.switchToWidth(g, 2);
+      g.drawRect(bds.getX(), bds.getY(), bds.getWidth(), bds.getHeight());
+      GraphicsUtil.switchToWidth(g, 1);
+    }
   }
 
   public void drawClock(int i, Direction dir) {

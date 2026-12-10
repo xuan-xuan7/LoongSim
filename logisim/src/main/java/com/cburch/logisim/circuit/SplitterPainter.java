@@ -71,7 +71,9 @@ class SplitterPainter {
 
     Graphics g = context.getGraphics().create();
     Font font = g.getFont();
-    g.setFont(font.deriveFont(attrs.spacing <= 1 ? 8.5f : 9.5f));
+    float fontSize =
+        attrs.spacious && attrs.spacing >= 2 ? 11.5f : (attrs.spacing >= 2 ? 10.0f : 8.5f);
+    g.setFont(font.deriveFont(fontSize));
 
     SplitterParameters parms = attrs.getParameters();
     int x = origin.getX() + parms.getEnd0X() + parms.getEndToSpineDeltaX();
@@ -90,20 +92,48 @@ class SplitterPainter {
     }
     int halign = parms.getTextHorzAlign();
     int valign = parms.getTextVertAlign();
-    x += (halign == GraphicsUtil.H_RIGHT ? -1 : 1) * (SPINE_WIDTH / 2 + 1);
-    y += valign == GraphicsUtil.V_TOP ? 3 : -4;
-    java.awt.Color textColor = g.getColor();
-    for (int i = 0, n = attrs.fanout; i < n; i++) {
-      String text = ends[i + 1];
-      if (text != null) {
-        java.awt.Rectangle tb = GraphicsUtil.getTextBounds(g, text, x, y, halign, valign);
-        g.setColor(new java.awt.Color(255, 255, 255, 215));
-        g.fillRoundRect(tb.x - 1, tb.y - 1, tb.width + 2, tb.height + 2, 3, 3);
-        g.setColor(textColor);
-        GraphicsUtil.drawText(g, text, x, y, halign, valign);
+    if (attrs.spacing >= 2) {
+      x += (halign == GraphicsUtil.H_RIGHT ? -1 : 1) * (SPINE_WIDTH / 2 + 2);
+      y += valign == GraphicsUtil.V_TOP ? 3 : -4;
+      g.setColor(Color.BLACK);
+      for (int i = 0, n = attrs.fanout; i < n; i++) {
+        String text = ends[i + 1];
+        if (text != null) {
+          GraphicsUtil.drawText(g, text, x, y, halign, valign);
+        }
+        x += dx;
+        y += dy;
       }
-      x += dx;
-      y += dy;
+    } else {
+      x += (halign == GraphicsUtil.H_RIGHT ? -1 : 1) * (SPINE_WIDTH / 2 + 1);
+      y += valign == GraphicsUtil.V_TOP ? 2 : -2;
+
+      // Pass 1: draw all backing pills first so adjacent pills never wash out neighboring labels.
+      g.setColor(new Color(255, 255, 255, 210));
+      int xi = x;
+      int yi = y;
+      for (int i = 0, n = attrs.fanout; i < n; i++) {
+        String text = ends[i + 1];
+        if (text != null) {
+          java.awt.Rectangle tb = GraphicsUtil.getTextBounds(g, text, xi, yi, halign, valign);
+          g.fillRoundRect(tb.x - 1, tb.y, tb.width + 2, tb.height, 2, 2);
+        }
+        xi += dx;
+        yi += dy;
+      }
+
+      // Pass 2: draw all labels in crisp black on top.
+      g.setColor(Color.BLACK);
+      xi = x;
+      yi = y;
+      for (int i = 0, n = attrs.fanout; i < n; i++) {
+        String text = ends[i + 1];
+        if (text != null) {
+          GraphicsUtil.drawText(g, text, xi, yi, halign, valign);
+        }
+        xi += dx;
+        yi += dy;
+      }
     }
 
     g.dispose();
@@ -247,7 +277,7 @@ class SplitterPainter {
     g.setColor(oldColor);
   }
 
-  private static final int SPINE_WIDTH = Wire.WIDTH + 2;
+  private static final int SPINE_WIDTH = Wire.WIDTH + 1;
 
-  private static final int SPINE_DOT = Wire.WIDTH + 4;
+  private static final int SPINE_DOT = Wire.WIDTH + 3;
 }

@@ -131,9 +131,6 @@ public class SimpleCounter extends InstanceFactory {
   }
 
   @Override
-  public void paintGhost(InstancePainter painter) { painter.drawBounds(); }
-
-  @Override
   public void paintInstance(InstancePainter painter) {
     Graphics g = painter.getGraphics();
     Font oldFont = g.getFont();

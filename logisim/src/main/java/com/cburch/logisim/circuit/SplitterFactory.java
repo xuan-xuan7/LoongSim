@@ -94,6 +94,10 @@ public class SplitterFactory extends AbstractComponentFactory {
       } else {
         return SplitterAttributes.APPEAR_LEFT;
       }
+    } else if (attr == SplitterAttributes.ATTR_SPACING) {
+      return Integer.valueOf(1);
+    } else if (attr == SplitterAttributes.ATTR_SPACIOUS) {
+      return Boolean.FALSE;
     } else if (attr instanceof SplitterAttributes.BitOutAttribute) {
       SplitterAttributes.BitOutAttribute a;
       a = (SplitterAttributes.BitOutAttribute) attr;

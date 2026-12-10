@@ -238,6 +238,11 @@ public class Canvas extends JPanel
         viewport.zoomButtonColor = defaultzoomButtonColor.darker();
         viewport.repaint();
       } else {
+        int pressedMask = e.getButton() > 0 ? InputEvent.getMaskForButton(e.getButton()) : 0;
+        int otherButtonsDown = (e.getModifiersEx() & BUTTONS_MASK) & ~pressedMask;
+        if (drag_tool != null && otherButtonsDown != 0) {
+          return;
+        }
         Canvas.this.requestFocus();
         drag_tool = getToolFor(e);
         if (drag_tool != null) {
@@ -264,6 +269,9 @@ public class Canvas extends JPanel
         setCursor(proj.getTool().getCursor());
       }
       if (drag_tool != null) {
+        if ((e.getModifiersEx() & BUTTONS_MASK) != 0) {
+          return;
+        }
         drag_tool.mouseReleased(Canvas.this, getGraphics(), e);
         drag_tool = null;
       }

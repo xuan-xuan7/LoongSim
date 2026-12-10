@@ -157,6 +157,7 @@ public class EditTool extends Tool {
 
   @Override
   public void deselect(Canvas canvas) {
+    select.deselect(canvas);
     current = select;
     canvas.getSelection().setSuppressHandles(null);
     cache.clear();

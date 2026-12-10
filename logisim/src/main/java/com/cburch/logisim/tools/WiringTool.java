@@ -320,6 +320,11 @@ public class WiringTool extends Tool {
     if (computeMove(curX, curY)) {
       cur = Location.create(curX, curY);
     }
+    if (!hasDragged) {
+      exists = false;
+      canvas.repaint();
+      return;
+    }
     if (hasDragged) {
       exists = false;
       hasDragged = false;

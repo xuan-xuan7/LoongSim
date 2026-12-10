@@ -181,6 +181,14 @@ public class SelectTool extends Tool {
   @Override
   public void deselect(Canvas canvas) {
     moveGesture = null;
+    curDx = 0;
+    curDy = 0;
+    drawConnections = false;
+    if (state != IDLE) {
+      state = IDLE;
+      canvas.setCursor(getCursor());
+      canvas.repaint();
+    }
   }
 
   @Override
@@ -248,6 +256,7 @@ public class SelectTool extends Tool {
             .drawGhost(context, COLOR_RECT_SELECT, cloc.getX(), cloc.getY(), c.getAttributeSet());
         gDup.dispose();
       }
+      context.setGraphics(gBase);
 
       gBase.setColor(COLOR_RECT_SELECT);
       GraphicsUtil.switchToWidth(gBase, 2);
@@ -632,6 +641,7 @@ public class SelectTool extends Tool {
   public void select(Canvas canvas) {
     Selection sel = canvas.getSelection();
     if (!selectionsAdded.contains(sel)) {
+      selectionsAdded.add(sel);
       sel.addListener(selListener);
     }
   }

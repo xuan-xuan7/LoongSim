@@ -127,6 +127,7 @@ public class SelectionActions {
   private static class Copy extends Action {
     private Selection sel;
     private Clipboard oldClip;
+    private Clipboard newClip;
 
     Copy(Selection sel) {
       this.sel = sel;
@@ -135,7 +136,12 @@ public class SelectionActions {
     @Override
     public void doIt(Project proj) {
       oldClip = Clipboard.get();
-      Clipboard.set(sel, sel.getAttributeSet());
+      if (newClip == null) {
+        Clipboard.set(sel, sel.getAttributeSet());
+        newClip = Clipboard.get();
+      } else {
+        Clipboard.set(newClip);
+      }
     }
 
     @Override
@@ -157,6 +163,7 @@ public class SelectionActions {
   private static class Cut extends Action {
     private Selection sel;
     private Clipboard oldClip;
+    private Clipboard newClip;
     private Action second;
 
     Cut(Selection sel) {
@@ -167,7 +174,12 @@ public class SelectionActions {
     @Override
     public void doIt(Project proj) {
       oldClip = Clipboard.get();
-      Clipboard.set(sel, sel.getAttributeSet());
+      if (newClip == null) {
+        Clipboard.set(sel, sel.getAttributeSet());
+        newClip = Clipboard.get();
+      } else {
+        Clipboard.set(newClip);
+      }
       second.doIt(proj);
     }
 
@@ -673,6 +685,7 @@ public class SelectionActions {
 
   public static Action pasteMaybe(Project proj, Selection sel) {
     HashMap<Component, Component> replacements = getReplacementMap(proj);
+    if (replacements == null) return null;
     return new Paste(sel, replacements);
   }
 

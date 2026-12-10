@@ -199,6 +199,9 @@ public class SplitterAttributes extends AbstractAttributeSet {
   public static final Attribute<Integer> ATTR_SPACING =
       Attributes.forIntegerRange("spacing", S.getter("splitterSpacing"), 1, 9);
 
+  public static final Attribute<Boolean> ATTR_SPACIOUS =
+      Attributes.forBoolean("spacious", S.getter("splitterSpaciousAttr"));
+
   public static final AttributeOption APPEAR_LEFT =
       new AttributeOption("left", S.getter("splitterAppearanceLeft"));
 
@@ -231,7 +234,13 @@ public class SplitterAttributes extends AbstractAttributeSet {
   private static final List<Attribute<?>> INIT_ATTRIBUTES =
       Arrays.asList(
           new Attribute<?>[] {
-            StdAttr.FACING, ATTR_FANOUT, ATTR_WIDTH, ATTR_APPEARANCE, ATTR_SPACING, ATTR_MAPPING
+            StdAttr.FACING,
+            ATTR_FANOUT,
+            ATTR_WIDTH,
+            ATTR_APPEARANCE,
+            ATTR_SPACING,
+            ATTR_SPACIOUS,
+            ATTR_MAPPING
           });
 
   private static final String unchosen_val = "none";
@@ -239,7 +248,8 @@ public class SplitterAttributes extends AbstractAttributeSet {
   private SplitterParameters parameters;
   AttributeOption appear = APPEAR_LEFT;
   Direction facing = Direction.EAST;
-  int spacing = 1;
+  int spacing = 2;
+  boolean spacious = true;
   byte fanout = 2; // number of ends this splits into
   byte[] bit_end = new byte[2]; // how each bit maps to an end (0 if nowhere);
 
@@ -326,6 +336,7 @@ public class SplitterAttributes extends AbstractAttributeSet {
     dest.fanout = this.fanout;
     dest.appear = this.appear;
     dest.spacing = this.spacing;
+    dest.spacious = this.spacious;
     dest.bit_end = this.bit_end.clone();
     dest.options = this.options;
   }
@@ -366,6 +377,8 @@ public class SplitterAttributes extends AbstractAttributeSet {
       return (V) appear;
     } else if (attr == ATTR_SPACING) {
       return (V) Integer.valueOf(spacing);
+    } else if (attr == ATTR_SPACIOUS) {
+      return (V) Boolean.valueOf(spacious);
     } else if (attr == ATTR_MAPPING) {
       return (V) bit_end.clone();
     } else if (attr instanceof BitOutAttribute) {
@@ -405,6 +418,11 @@ public class SplitterAttributes extends AbstractAttributeSet {
       int s = (Integer) value;
       if (s == spacing) return;
       spacing = s;
+      parameters = null;
+    } else if (attr == ATTR_SPACIOUS) {
+      boolean sp = Boolean.TRUE.equals(value);
+      if (sp == spacious) return;
+      spacious = sp;
       parameters = null;
     } else if (attr == ATTR_APPEARANCE) {
       AttributeOption appearance = APPEAR_LEFT;

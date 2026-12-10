@@ -163,11 +163,6 @@ public class Adder extends InstanceFactory {
   }
 
   @Override
-  public void paintGhost(InstancePainter painter) {
-    painter.drawBounds();
-  }
-
-  @Override
   public String getHDLName(AttributeSet attrs) {
     StringBuffer CompleteName = new StringBuffer();
     if (attrs.getValue(StdAttr.WIDTH).getWidth() == 1) CompleteName.append("FullAdder");

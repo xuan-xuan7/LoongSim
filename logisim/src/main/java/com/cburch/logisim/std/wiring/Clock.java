@@ -87,7 +87,9 @@ public class Clock extends InstanceFactory {
     @Override
     public void mouseReleased(InstanceState state, MouseEvent e) {
       if (isPressed && isInside(state, e)) {
-        if (state.getProject() != null && state.getProject().getSimulator() != null) {
+        if (state.getProject() != null
+            && state.getProject().getSimulator() != null
+            && state.getProject().getSimulator().isRunning()) {
           state.getProject().getSimulator().tick(1);
         } else {
           ClockState myState = getState(state);

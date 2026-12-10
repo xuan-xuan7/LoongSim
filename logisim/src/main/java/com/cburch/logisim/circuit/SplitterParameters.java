@@ -60,10 +60,10 @@ class SplitterParameters {
     } else {
       justify = -1;
     }
-    int width = 20;
+    int width = attrs.spacious ? 30 : 20;
 
     int gap = attrs.spacing * 10;
-    int offs = 6;
+    int offs = attrs.spacious ? 10 : 6;
     if (facing == Direction.NORTH || facing == Direction.SOUTH) { // ^ or V
       int m = facing == Direction.NORTH ? 1 : -1;
       dxEnd0 =

@@ -77,15 +77,17 @@ class SimulatorTicker extends UniquelyNamedThread {
         lastTickNanos = System.nanoTime();
       }
 
-      if (!curShouldTick && curTicksPending > 0) {
+      if (curTicksPending > 0) {
         int toTick = Math.min(curTicksPending, 64);
         manager.requestManualTicks(toTick);
         synchronized (this) {
           if (ticksPending > toTick) ticksPending -= toTick;
           else ticksPending = 0;
         }
-        lastTickNanos = System.nanoTime();
-        continue;
+        if (!curShouldTick) {
+          lastTickNanos = System.nanoTime();
+          continue;
+        }
       }
 
       if (!(curShouldTick && curFreq > 0)) {
@@ -104,10 +106,6 @@ class SimulatorTicker extends UniquelyNamedThread {
           lastTickNanos += (long) (toTick * periodNanos);
         }
         manager.requestTicks(toTick);
-        synchronized (this) {
-          if (ticksPending > toTick) ticksPending -= toTick;
-          else ticksPending = 0;
-        }
       }
 
       long nextTickNanos = lastTickNanos + (long) Math.ceil(periodNanos);

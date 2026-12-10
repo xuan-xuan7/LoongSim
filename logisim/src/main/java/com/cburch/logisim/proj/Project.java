@@ -430,19 +430,20 @@ public class Project {
   public void redoAction() {
     // If there ARE things to undo...
     if (redoLog != null && redoLog.size() > 0) {
-      // Add the last element of the undo log to the redo log
-      undoLog.addLast(redoLog.getLast());
-      ++undoMods;
-
-      // Remove the last item in the redo log, but keep the data
+      // Add the last element of the redo log to the undo log
       ActionData data = redoLog.removeLast();
+      undoLog.addLast(data);
+
+      // Get the actions required to make that state change happen
+      Action action = data.action;
+      if (action.isModification()) {
+        ++undoMods;
+      }
+      file.setDirty(isFileDirty());
 
       // Restore the circuit state to the redo's state
       if (data.circuitState != null) setCircuitState(data.circuitState);
       else if (data.hdlModel != null) setCurrentHdlModel(data.hdlModel);
-
-      // Get the actions required to make that state change happen
-      Action action = data.action;
 
       // Call the event
       fireEvent(new ProjectEvent(ProjectEvent.REDO_START, this, action));
